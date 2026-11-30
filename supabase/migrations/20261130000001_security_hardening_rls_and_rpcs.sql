@@ -23,6 +23,25 @@ CREATE EXTENSION IF NOT EXISTS "pgcrypto" WITH SCHEMA extensions;
 SET search_path TO public, extensions;
 
 -- ==============================================================================
+-- 0. SINKRONISASI KOLOM WAJIB (IDEMPOTEN, MENCEGAH ERROR KOLOM HILANG)
+-- ==============================================================================
+ALTER TABLE public.profiles
+  ADD COLUMN IF NOT EXISTS member_id VARCHAR(50),
+  ADD COLUMN IF NOT EXISTS username VARCHAR(100);
+
+ALTER TABLE public.member_registrations
+  ADD COLUMN IF NOT EXISTS member_no VARCHAR(50),
+  ADD COLUMN IF NOT EXISTS transfer_proof_url TEXT DEFAULT '',
+  ADD COLUMN IF NOT EXISTS bukti_url TEXT DEFAULT '';
+
+ALTER TABLE public.members
+  ADD COLUMN IF NOT EXISTS avatar_url TEXT DEFAULT '';
+
+ALTER TABLE public.transactions
+  ADD COLUMN IF NOT EXISTS file_url TEXT DEFAULT '',
+  ADD COLUMN IF NOT EXISTS bukti_url TEXT DEFAULT '';
+
+-- ==============================================================================
 -- 1. MIGRASI BCRYPT UNTUK PASSWORD ANGGOTA LEGACY YANG MASIH PLAINTEXT
 -- ==============================================================================
 UPDATE public.members
@@ -370,12 +389,17 @@ BEGIN
     RETURN json_build_object('success', false, 'message', 'Password yang dimasukkan tidak sesuai.');
   END IF;
 
-  SELECT mr.transfer_proof_url INTO v_proof_url
-  FROM public.member_registrations mr
-  WHERE (COALESCE(mr.member_no, '') <> '' AND LOWER(mr.member_no) = LOWER(COALESCE(v_member.member_no, '')))
-     OR LOWER(TRIM(COALESCE(mr.full_name, ''))) = LOWER(TRIM(COALESCE(v_member.full_name, '')))
-  ORDER BY mr.submitted_at DESC NULLS LAST, mr.created_at DESC
-  LIMIT 1;
+  BEGIN
+    SELECT COALESCE(NULLIF(TRIM(mr.transfer_proof_url), ''), NULLIF(TRIM(mr.bukti_url), ''), '')
+    INTO v_proof_url
+    FROM public.member_registrations mr
+    WHERE (COALESCE(mr.member_no, '') <> '' AND LOWER(mr.member_no) = LOWER(COALESCE(v_member.member_no, '')))
+       OR LOWER(TRIM(COALESCE(mr.full_name, ''))) = LOWER(TRIM(COALESCE(v_member.full_name, '')))
+    ORDER BY mr.submitted_at DESC NULLS LAST, mr.created_at DESC
+    LIMIT 1;
+  EXCEPTION WHEN OTHERS THEN
+    v_proof_url := '';
+  END;
 
   RETURN json_build_object(
     'success', true,
