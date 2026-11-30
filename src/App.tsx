@@ -104,6 +104,9 @@ const StockOpnameModule = lazy(() =>
 const InventoryReportsModule = lazy(() =>
   import('./components/operations/InventoryReportsModule').then((m) => ({ default: m.InventoryReportsModule }))
 );
+const KTAVerificationView = lazy(() =>
+  import('./components/kta/KTAVerificationView').then((m) => ({ default: m.KTAVerificationView }))
+);
 
 import {
   Lock,
@@ -1038,6 +1041,24 @@ function AppContent() {
             idPrefix="payments-view-page"
           >
             {renderModuleWithSuspense(<PaymentGatewayModule />, 'Gerbang Pembayaran')}
+          </PageContainer>
+        );
+
+      case 'KTA_VERIFY':
+        return (
+          <PageContainer
+            title="Verifikasi Keabsahan KTA Digital"
+            subtitle="Pemeriksaan validitas Kartu Tanda Anggota resmi Koperasi Syarikat Islam Mandiri"
+            breadcrumbs={['Portal Publik', 'Verifikasi KTA']}
+            idPrefix="kta-verify-page"
+          >
+            {renderModuleWithSuspense(
+              <KTAVerificationView
+                memberCode={activeTab || ''}
+                onBackHome={() => handleNavigate('HOME')}
+              />,
+              'Verifikasi KTA'
+            )}
           </PageContainer>
         );
 

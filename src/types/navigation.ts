@@ -49,6 +49,7 @@ export type ActivePage =
   | 'LOANS'
   | 'NOTIFICATIONS'
   | 'PAYMENTS'
+  | 'KTA_VERIFY'
   | 'OPS_INVENTORY_DASHBOARD'
   | 'OPS_FISH_PRODUCTS'
   | 'OPS_INBOUND'

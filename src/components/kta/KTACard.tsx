@@ -17,6 +17,7 @@ import {
   exportKTAToPDF,
   exportKTAToImage,
   exportMasterBlankoTemplateImage,
+  buildKTAVerificationUrl,
   KTA_CANVAS_WIDTH,
   KTA_CANVAS_HEIGHT,
 } from './ktaRenderer';
@@ -254,9 +255,19 @@ export const KTACard: React.FC<KTACardProps> = ({
               <ShieldCheck className="w-4 h-4 text-emerald-800" />
               <span>Verifikasi Resmi KOPSIM:</span>
             </div>
-            <p className="text-[11px] text-emerald-900 font-mono truncate">
-              https://kopsimari.vercel.app/verify/member/{memberData.member_no}
-            </p>
+            <a
+              href={buildKTAVerificationUrl(memberData.member_no)}
+              onClick={(e) => {
+                e.preventDefault();
+                if (onClose) onClose();
+                if (typeof window !== 'undefined') {
+                  window.location.hash = `/verify/member/${encodeURIComponent(memberData.member_no)}`;
+                }
+              }}
+              className="text-[11px] text-emerald-900 font-mono truncate block hover:underline"
+            >
+              {buildKTAVerificationUrl(memberData.member_no)}
+            </a>
           </div>
 
           <div className="p-3 bg-amber-50/70 border border-amber-200/80 rounded-xl space-y-1">

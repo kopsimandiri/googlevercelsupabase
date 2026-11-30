@@ -16,7 +16,7 @@ interface MetaInfo {
   image: string;
 }
 
-const BASE_URL = 'https://kopsimmandiri.id';
+const BASE_URL = 'https://kopsimandiri.com';
 const DEFAULT_IMAGE = `${BASE_URL}/assets/logo-kopsim.png`;
 
 export const SEOHead: React.FC<SEOHeadProps> = ({ activePage, article }) => {
@@ -83,6 +83,16 @@ export const SEOHead: React.FC<SEOHeadProps> = ({ activePage, article }) => {
             description: 'Layanan terpadu buku simpanan anggota, Kartu Tanda Anggota (KTA) digital, dan riwayat mutasi resmi.',
             keywords: 'portal anggota koperasi, simpanan pokok, simpanan wajib, kta digital kopsim',
             canonicalPath: '/portal/dashboard',
+            ogType: 'website',
+            image: DEFAULT_IMAGE,
+          };
+          break;
+        case 'KTA_VERIFY':
+          meta = {
+            title: 'Verifikasi Resmi KTA Digital — KOPSIM MANDIRI',
+            description: 'Layanan verifikasi keabsahan Kartu Tanda Anggota (KTA) Digital resmi Koperasi Syarikat Islam Mandiri.',
+            keywords: 'verifikasi kta kopsim, kta digital, keanggotaan koperasi syarikat islam mandiri',
+            canonicalPath: '/verify/member',
             ogType: 'website',
             image: DEFAULT_IMAGE,
           };

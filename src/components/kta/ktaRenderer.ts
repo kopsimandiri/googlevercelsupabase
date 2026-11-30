@@ -18,6 +18,12 @@ export interface KTAMemberData {
 export const KTA_CANVAS_WIDTH = 2026;
 export const KTA_CANVAS_HEIGHT = 1276;
 export const KTA_CARD_RADIUS = 56;
+export const KTA_VERIFY_BASE_URL = 'https://kopsimandiri.com/verify/member';
+
+export function buildKTAVerificationUrl(memberNo?: string): string {
+  const cleanCode = (memberNo || '').trim() || 'KSIM-2026-000001';
+  return `${KTA_VERIFY_BASE_URL}/${encodeURIComponent(cleanCode)}`;
+}
 
 // Official KOPSIM Brand Colors (Institutional & Refined)
 export const KOPSIM_COLORS = {
@@ -968,7 +974,7 @@ export async function renderCanonicalKTACard(
 
   // 7. Dynamic QR Code Implementation (Right-Bottom under Photo)
   const memberCode = member.member_no || 'KSIM-2026-000001';
-  const qrTargetUrl = `https://kopsimari.vercel.app/verify/member/${encodeURIComponent(memberCode)}`;
+  const qrTargetUrl = buildKTAVerificationUrl(memberCode);
   const qrX = 1200;
   const qrY = 875;
   const qrSize = 205;

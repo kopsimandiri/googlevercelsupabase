@@ -26,6 +26,7 @@ export const ROUTE_DEFINITIONS: RouteMapping[] = [
   { path: '/pembiayaan', page: 'LOANS', boundary: 'PUBLIC' },
   { path: '/notifikasi', page: 'NOTIFICATIONS', boundary: 'PUBLIC' },
   { path: '/pembayaran', page: 'PAYMENTS', boundary: 'PUBLIC' },
+  { path: '/verify/member', page: 'KTA_VERIFY', boundary: 'PUBLIC' },
 
   // MEMBER PORTAL
   { path: '/portal/login', page: 'HOME', boundary: 'MEMBER_PORTAL' },
@@ -86,6 +87,8 @@ export function pageToPath(page: ActivePage, subTab?: string): string {
       return '/notifikasi';
     case 'PAYMENTS':
       return '/pembayaran';
+    case 'KTA_VERIFY':
+      return subTab ? `/verify/member/${encodeURIComponent(subTab)}` : '/verify/member';
     case 'MEMBER_PORTAL':
       return subTab ? `/portal/${subTab}` : '/portal/transaksi';
     case 'SIMPANAN':
@@ -185,6 +188,16 @@ export function pathToPage(currentPath: string): { page: ActivePage; tab?: strin
   if (normalized.startsWith('/portal')) {
     const subTab = normalized.replace('/portal', '').replace(/^\/+/, '') || 'transaksi';
     return { page: 'MEMBER_PORTAL', tab: subTab, boundary: 'MEMBER_PORTAL' };
+  }
+  if (normalized.startsWith('/verify/member')) {
+    const rawCode = normalized.replace('/verify/member', '').replace(/^\/+/, '');
+    let memberCode = rawCode;
+    try {
+      memberCode = decodeURIComponent(rawCode);
+    } catch {
+      memberCode = rawCode;
+    }
+    return { page: 'KTA_VERIFY', tab: memberCode, boundary: 'PUBLIC' };
   }
 
   return { page: 'HOME', boundary: 'PUBLIC' };
