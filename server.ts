@@ -7,10 +7,14 @@ import crypto from 'crypto';
 import { createServer as createViteServer } from 'vite';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import {
+  getSupabaseAdminClient,
   handleHealthRequest,
   handleMemberEnsureAuthRequest,
   handleSignedUrlRequest,
   handleUploadProofRequest,
+  quotePostgrestValue,
+  resolveVerifiedServerUser,
+  VerifiedServerUser,
 } from './server/supabaseHandlers';
 
 const app = express();
@@ -21,26 +25,26 @@ app.use(express.json({ limit: '15mb' }));
 app.use(express.urlencoded({ extended: true, limit: '15mb' }));
 
 // Server-side Secrets (Kept strictly on backend, NEVER exposed to client)
-const PAYMENT_GATEWAY_WEBHOOK_SECRET = process.env.PAYMENT_GATEWAY_SECRET || 'kopsim_live_webhook_secret_key_2026';
+const PAYMENT_GATEWAY_WEBHOOK_SECRET = (process.env.PAYMENT_GATEWAY_SECRET || '').trim();
+const SANDBOX_EPHEMERAL_SECRET = crypto.randomBytes(32).toString('hex');
 const WHATSAPP_PROVIDER_TOKEN = process.env.WHATSAPP_TOKEN || '';
 const EMAIL_PROVIDER_API_KEY = process.env.SENDGRID_API_KEY || '';
 
-// Optional Server-Side Supabase Client (prefers SUPABASE_SERVICE_ROLE_KEY if configured)
+// Optional Server-Side Supabase Client (strictly requires SUPABASE_SERVICE_ROLE_KEY)
 const SUPABASE_URL = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
-const SUPABASE_KEY = (
-  process.env.SUPABASE_SERVICE_ROLE_KEY ||
+const { client: supabaseAdmin } = getSupabaseAdminClient();
+const SUPABASE_PUBLIC_KEY = (
   process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
   process.env.VITE_SUPABASE_ANON_KEY ||
   ''
 ).trim();
-
-const hasServiceRoleKey = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
-const supabaseAdmin: SupabaseClient | null =
-  SUPABASE_URL && SUPABASE_KEY && SUPABASE_URL !== 'https://your-project.supabase.co'
-    ? createClient(SUPABASE_URL, SUPABASE_KEY, {
+const supabaseJwtVerifier: SupabaseClient | null =
+  supabaseAdmin ||
+  (SUPABASE_URL && SUPABASE_PUBLIC_KEY && SUPABASE_URL !== 'https://your-project.supabase.co'
+    ? createClient(SUPABASE_URL, SUPABASE_PUBLIC_KEY, {
         auth: { persistSession: false, autoRefreshToken: false },
       })
-    : null;
+    : null);
 
 // In-Memory fallback store for server-state persistence during development/offline
 interface ServerPaymentRecord {
@@ -93,12 +97,15 @@ const serverAuditLogs: Array<{ action: string; entity: string; entity_id: string
 
 // Helper: Generate HMAC SHA256 Webhook Signature
 export function generateWebhookSignature(payloadString: string, secret: string = PAYMENT_GATEWAY_WEBHOOK_SECRET): string {
+  if (!secret) {
+    throw new Error('PAYMENT_GATEWAY_SECRET is not configured on the server');
+  }
   return crypto.createHmac('sha256', secret).update(payloadString).digest('hex');
 }
 
 // Helper: Verify HMAC SHA256 Webhook Signature (strict cryptographic comparison)
 export function verifyWebhookSignature(payloadString: string, signature: string, secret: string = PAYMENT_GATEWAY_WEBHOOK_SECRET): boolean {
-  if (!signature) return false;
+  if (!signature || !secret) return false;
   try {
     const expected = crypto.createHmac('sha256', secret).update(payloadString).digest('hex');
     const bufA = Buffer.from(expected, 'utf8');
@@ -108,6 +115,25 @@ export function verifyWebhookSignature(payloadString: string, signature: string,
   } catch {
     return false;
   }
+}
+
+async function authenticateRequest(req: Request, res: Response): Promise<VerifiedServerUser | null> {
+  const user = await resolveVerifiedServerUser(supabaseJwtVerifier, req);
+  if (!user) {
+    res.status(401).json({ success: false, error: 'Autentikasi diperlukan untuk mengakses endpoint ini.' });
+    return null;
+  }
+  return user;
+}
+
+async function requireManagementUser(req: Request, res: Response): Promise<VerifiedServerUser | null> {
+  const user = await authenticateRequest(req, res);
+  if (!user) return null;
+  if (!user.isAdminOrDirector) {
+    res.status(403).json({ success: false, error: 'Akses ditolak: Hanya Admin atau Direksi yang diizinkan.' });
+    return null;
+  }
+  return user;
 }
 
 // Helper: Dispatch Notification to external provider (WhatsApp / Email)
@@ -165,10 +191,17 @@ async function processPaymentPosting(payment: ServerPaymentRecord, signatureToVe
       // 1. Insert official transaction row
       let resolvedMemberPk: string | null = null;
       if (payment.member_id) {
+        const cleanMemberId = String(payment.member_id).trim();
+        const quotedMemberId = quotePostgrestValue(cleanMemberId);
+        const isNumOrUuid = /^\d+$/.test(cleanMemberId) || /^[0-9a-f-]{36}$/i.test(cleanMemberId);
         const { data: mRow } = await supabaseAdmin
           .from('members')
           .select('id')
-          .or(`member_no.eq.${payment.member_id},id.eq.${payment.member_id}`)
+          .or(
+            isNumOrUuid
+              ? `member_no.eq.${quotedMemberId},id.eq.${cleanMemberId}`
+              : `member_no.eq.${quotedMemberId}`
+          )
           .limit(1)
           .maybeSingle();
         if (mRow?.id) resolvedMemberPk = String(mRow.id);
@@ -354,6 +387,8 @@ app.post('/api/loans/simulate', (req: Request, res: Response) => {
 // 3. Feature 2 & 3: Notification Job Queue & Worker
 app.post('/api/notifications/queue', async (req: Request, res: Response) => {
   try {
+    const authUser = await authenticateRequest(req, res);
+    if (!authUser) return;
     const { type, recipient, recipient_name, channel = 'WHATSAPP', payload, idempotency_key } = req.body;
     const idKey = idempotency_key || `job-${type}-${recipient}-${Date.now()}`;
 
@@ -444,6 +479,8 @@ app.post('/api/notifications/queue', async (req: Request, res: Response) => {
 
 app.post('/api/notifications/process', async (req: Request, res: Response) => {
   try {
+    const adminUser = await requireManagementUser(req, res);
+    if (!adminUser) return;
     const { job_id } = req.body;
     let targetJobs = serverNotificationJobs.filter((j) => j.status === 'PENDING' || j.status === 'FAILED');
     if (job_id) {
@@ -473,7 +510,9 @@ app.post('/api/notifications/process', async (req: Request, res: Response) => {
   }
 });
 
-app.get('/api/notifications/list', async (_req: Request, res: Response) => {
+app.get('/api/notifications/list', async (req: Request, res: Response) => {
+  const adminUser = await requireManagementUser(req, res);
+  if (!adminUser) return;
   if (supabaseAdmin) {
     try {
       const { data, error } = await supabaseAdmin
@@ -494,6 +533,8 @@ app.get('/api/notifications/list', async (_req: Request, res: Response) => {
 // 4. Feature 4: Payment Gateway Integration & Webhook Handler
 app.post('/api/payments/create', async (req: Request, res: Response) => {
   try {
+    const authUser = await authenticateRequest(req, res);
+    if (!authUser) return;
     const {
       order_id: providedOrderId,
       idempotency_key: providedIdemp,
@@ -505,6 +546,17 @@ app.post('/api/payments/create', async (req: Request, res: Response) => {
       category = 'Simpanan Wajib Anggota',
       description,
     } = req.body;
+
+    const requestedMemberId = String(member_id || '').trim();
+    if (!authUser.isAdminOrDirector) {
+      const ownedAliases = [authUser.memberNo, authUser.memberPk, authUser.memberUsername].filter(Boolean);
+      if (!requestedMemberId || !ownedAliases.includes(requestedMemberId.toLowerCase())) {
+        return res.status(403).json({
+          success: false,
+          error: 'Akses ditolak: Anda hanya dapat membuat tagihan untuk akun anggota Anda sendiri.',
+        });
+      }
+    }
 
     const validAmount = Number(amount) || 0;
     if (validAmount <= 0) {
@@ -694,6 +746,9 @@ app.post('/api/payments/sandbox-simulate', async (req: Request, res: Response) =
     });
   }
 
+  const adminUser = await requireManagementUser(req, res);
+  if (!adminUser) return;
+
   try {
     const { order_id, status = 'PAID' } = req.body || {};
     if (!order_id) {
@@ -726,7 +781,8 @@ app.post('/api/payments/sandbox-simulate', async (req: Request, res: Response) =
     }
 
     const payloadObj = { order_id, status, channel: payment.payment_channel };
-    const serverSignedHmac = generateWebhookSignature(JSON.stringify(payloadObj));
+    const signingKey = PAYMENT_GATEWAY_WEBHOOK_SECRET || SANDBOX_EPHEMERAL_SECRET;
+    const serverSignedHmac = generateWebhookSignature(JSON.stringify(payloadObj), signingKey);
     const transactionId = await processPaymentPosting(payment, serverSignedHmac, payloadObj);
     processedWebhookIdempotencyKeys.add(idempotencyKey);
 
@@ -746,6 +802,8 @@ app.post('/api/payments/sandbox-simulate', async (req: Request, res: Response) =
 
 // Check Payment Status
 app.get('/api/payments/status/:orderId', async (req: Request, res: Response) => {
+  const authUser = await authenticateRequest(req, res);
+  if (!authUser) return;
   const { orderId } = req.params;
   let payment = serverPayments.get(orderId);
   if (!payment && supabaseAdmin) {
@@ -755,11 +813,19 @@ app.get('/api/payments/status/:orderId', async (req: Request, res: Response) => 
   if (!payment) {
     return res.status(404).json({ success: false, error: 'Payment not found' });
   }
+  if (!authUser.isAdminOrDirector) {
+    const ownedAliases = [authUser.memberNo, authUser.memberPk, authUser.memberUsername].filter(Boolean);
+    if (!ownedAliases.includes(String(payment.member_id || '').trim().toLowerCase())) {
+      return res.status(403).json({ success: false, error: 'Akses ditolak untuk status pembayaran ini.' });
+    }
+  }
   res.json({ success: true, data: payment });
 });
 
 // Reconcile Payment Gateway Records
-app.get('/api/payments/reconcile', async (_req: Request, res: Response) => {
+app.get('/api/payments/reconcile', async (req: Request, res: Response) => {
+  const adminUser = await requireManagementUser(req, res);
+  if (!adminUser) return;
   let payments = Array.from(serverPayments.values());
   if (supabaseAdmin) {
     try {

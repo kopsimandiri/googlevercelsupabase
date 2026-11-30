@@ -1,5 +1,6 @@
 import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
 import { auditService } from './auditService';
+import { quotePostgrestFilterValue } from '../utils/postgrest';
 
 export interface ProductItem {
   id: string;
@@ -733,10 +734,11 @@ export const productService = {
 
     const client = getSupabaseClient();
     if (client && isSupabaseConfigured) {
+      const pattern = quotePostgrestFilterValue(`%${cleanProject}%`);
       const { data, error } = await client
         .from(PRODUCTS_TABLE_NAME)
         .select('*')
-        .or(`group_name.ilike.%${cleanProject}%,category.ilike.%${cleanProject}%`)
+        .or(`group_name.ilike.${pattern},category.ilike.${pattern}`)
         .order('sku_name', { ascending: true });
 
       if (error) {

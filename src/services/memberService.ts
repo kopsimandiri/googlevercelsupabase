@@ -1,6 +1,7 @@
 import { getSupabaseClient, isSupabaseConfigured, testTableConnection, SupabaseTableCheckResult } from '../lib/supabase';
 import { MemberRecord, RegistrationPayload } from '../types/database';
 import { auditService } from './auditService';
+import { quotePostgrestFilterValue } from '../utils/postgrest';
 
 let inMemoryMembers: MemberRecord[] | null = null;
 const inMemoryAvatars: Record<string, string> = {};
@@ -234,7 +235,7 @@ export function mapMemberRecordToSupabaseRow(member: Partial<MemberRecord>, extr
     birth_place: (extra.birth_place || (member as any).tempat_lahir || member.kota || 'Jakarta').trim(),
     nik: rawNik,
     work_area: (member.plantation || extra.work_area || 'JKT-01').trim(),
-    legacy_password_hash: (extra.legacy_password_hash || (member as any).legacy_password_hash || extra.password || '123456').trim(),
+    legacy_password_hash: (extra.legacy_password_hash || (member as any).legacy_password_hash || extra.password || '').trim(),
     avatar_url: cleanAvatar,
     status: extra.status || (member as any).status || 'AKTIF',
     created_at: extra.created_at || nowStr,
@@ -772,10 +773,11 @@ export const memberService = {
 
         // 2. Fallback: exact query to Supabase public.members by member_no, username, or numeric ID
         let query = client.from(MEMBERS_TABLE_NAME).select('*');
+        const quotedId = quotePostgrestFilterValue(cleanId);
         if (/^\d+$/.test(cleanId)) {
-          query = query.or(`member_no.ilike.${cleanId},username.ilike.${cleanId},id.eq.${cleanId}`);
+          query = query.or(`member_no.ilike.${quotedId},username.ilike.${quotedId},id.eq.${cleanId}`);
         } else {
-          query = query.or(`member_no.ilike.${cleanId},username.ilike.${cleanId},full_name.ilike.${cleanId}`);
+          query = query.or(`member_no.ilike.${quotedId},username.ilike.${quotedId},full_name.ilike.${quotedId}`);
         }
         const { data, error } = await query.limit(1);
 
@@ -808,10 +810,13 @@ export const memberService = {
 
     if (isEdit) {
       if (isSupabaseConfigured && client) {
+        const cleanEditId = String(memberData.id || '').trim();
+        const quotedEditId = quotePostgrestFilterValue(cleanEditId);
+        const isNumOrUuid = /^\d+$/.test(cleanEditId) || /^[0-9a-f-]{36}$/i.test(cleanEditId);
         const { data: existingRow, error: findErr } = await client
           .from(MEMBERS_TABLE_NAME)
           .select('*')
-          .or(`member_no.eq.${memberData.id},id.eq.${memberData.id}`)
+          .or(isNumOrUuid ? `member_no.eq.${quotedEditId},id.eq.${cleanEditId}` : `member_no.eq.${quotedEditId}`)
           .maybeSingle();
 
         if (findErr) {
@@ -923,7 +928,12 @@ export const memberService = {
         assignedUsername = await this.generateUniqueUsername(newMember.nama);
       }
 
-      const finalLegacyPassword = (extraPayload.legacy_password_hash || extraPayload.password || '123456').trim();
+      const rawSuppliedPass = String(extraPayload.legacy_password_hash || extraPayload.password || '').trim();
+      const randomFallbackPass =
+        typeof crypto !== 'undefined' && crypto.randomUUID
+          ? crypto.randomUUID().replace(/-/g, '').slice(0, 16)
+          : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+      const finalLegacyPassword = rawSuppliedPass || randomFallbackPass;
 
       const dbRow = mapMemberRecordToSupabaseRow(newMember, {
         ...extraPayload,
@@ -987,7 +997,13 @@ export const memberService = {
   async deleteMember(id: string): Promise<{ success: boolean; error?: string }> {
     const client = getSupabaseClient();
     if (isSupabaseConfigured && client) {
-      const { error } = await client.from(MEMBERS_TABLE_NAME).delete().or(`member_no.eq.${id},id.eq.${id}`);
+      const cleanDeleteId = String(id || '').trim();
+      const quotedDeleteId = quotePostgrestFilterValue(cleanDeleteId);
+      const isNumOrUuid = /^\d+$/.test(cleanDeleteId) || /^[0-9a-f-]{36}$/i.test(cleanDeleteId);
+      const { error } = await client
+        .from(MEMBERS_TABLE_NAME)
+        .delete()
+        .or(isNumOrUuid ? `member_no.eq.${quotedDeleteId},id.eq.${cleanDeleteId}` : `member_no.eq.${quotedDeleteId}`);
       if (error) {
         return { success: false, error: `Gagal menghapus anggota dari Supabase: ${error.message}` };
       }
@@ -1131,44 +1147,11 @@ export const memberService = {
         rpcErrorMsg = msg;
       }
 
-      // 2. Fallback direct update jika fungsi RPC belum dipasang di Supabase
-      if (!supabaseSuccess) {
-        try {
-          const updateRes = await client
-            .from(MEMBERS_TABLE_NAME)
-            .update({
-              legacy_password_hash: cleanPassword,
-              updated_at: new Date().toISOString(),
-            })
-            .eq('member_no', cleanId)
-            .select('id');
-
-          if (!updateRes.error && updateRes.data && updateRes.data.length > 0) {
-            supabaseSuccess = true;
-          } else {
-            const byIdRes = await client
-              .from(MEMBERS_TABLE_NAME)
-              .update({
-                legacy_password_hash: cleanPassword,
-                updated_at: new Date().toISOString(),
-              })
-              .eq('id', cleanId)
-              .select('id');
-
-            if (!byIdRes.error && byIdRes.data && byIdRes.data.length > 0) {
-              supabaseSuccess = true;
-            }
-          }
-        } catch (dbErr: any) {
-          console.warn('Supabase updateMemberPassword fallback exception:', dbErr);
-        }
-      }
-
       if (isSupabaseConfigured && !supabaseSuccess) {
         throw new Error(
           rpcErrorMsg
-            ? `Password belum tersimpan ke server database (${rpcErrorMsg}). Pastikan Anda menjalankan migrasi SQL terbaru.`
-            : 'Password belum dapat disimpan ke server database. Silakan coba lagi.'
+            ? `Password belum tersimpan ke server database (${rpcErrorMsg}). Pastikan Anda login dengan sesi anggota yang valid dan migrasi SQL terbaru sudah dijalankan.`
+            : 'Password belum dapat disimpan ke server database. Pastikan password lama Anda benar dan sesi login aktif.'
         );
       }
     }

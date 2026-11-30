@@ -1532,10 +1532,13 @@ export const transactionService = {
             let resolvedPk: string | null = null;
             if (dbRow.member_id) {
               try {
+                const rawMemId = String(dbRow.member_id || '').trim();
+                const quotedMemId = quotePostgrestFilterValue(rawMemId);
+                const isNumOrUuid = /^\d+$/.test(rawMemId) || /^[0-9a-f-]{36}$/i.test(rawMemId);
                 const { data: mRow } = await client
                   .from('members')
                   .select('id')
-                  .or(`member_no.eq.${dbRow.member_id},id.eq.${dbRow.member_id}`)
+                  .or(isNumOrUuid ? `member_no.eq.${quotedMemId},id.eq.${rawMemId}` : `member_no.eq.${quotedMemId}`)
                   .limit(1)
                   .maybeSingle();
                 if (mRow?.id) resolvedPk = String(mRow.id);
@@ -2521,6 +2524,13 @@ export const transactionService = {
       const targetUrl = publicUrl || relPath;
 
       try {
+        const quotedTrxNo = quotePostgrestFilterValue(trxNo);
+        const quotedTrxPrefix = quotePostgrestFilterValue(`${trxNo}-%`);
+        const isNumOrUuidTrx = /^\d+$/.test(trxNo) || /^[0-9a-f-]{36}$/i.test(trxNo);
+        const orFilter = isNumOrUuidTrx
+          ? `transaction_no.eq.${quotedTrxNo},transaction_no.like.${quotedTrxPrefix},id.eq.${trxNo}`
+          : `transaction_no.eq.${quotedTrxNo},transaction_no.like.${quotedTrxPrefix}`;
+
         let { error } = await client
           .from(TRANSACTIONS_TABLE_NAME)
           .update({
@@ -2528,7 +2538,7 @@ export const transactionService = {
             bukti_url: targetUrl,
             updated_at: new Date().toISOString(),
           })
-          .or(`transaction_no.eq.${trxNo},transaction_no.like.${trxNo}-%,id.eq.${trxNo}`);
+          .or(orFilter);
 
         if (error && error.message?.includes('bukti_url')) {
           const retry = await client
@@ -2537,7 +2547,7 @@ export const transactionService = {
               file_url: targetUrl,
               updated_at: new Date().toISOString(),
             })
-            .or(`transaction_no.eq.${trxNo},transaction_no.like.${trxNo}-%,id.eq.${trxNo}`);
+            .or(orFilter);
           error = retry.error;
         }
 

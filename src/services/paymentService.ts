@@ -9,6 +9,22 @@ import { notificationService } from './notificationService';
 
 let inMemoryPayments: PaymentRequestRecord[] | null = null;
 
+async function getAuthHeaders(): Promise<Record<string, string>> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const client = getSupabaseClient();
+  if (client) {
+    try {
+      const { data } = await client.auth.getSession();
+      if (data?.session?.access_token) {
+        headers.Authorization = `Bearer ${data.session.access_token}`;
+      }
+    } catch {
+      // ignore
+    }
+  }
+  return headers;
+}
+
 export const paymentService = {
   /**
    * Create a new Payment Request (Simulated or Server Integrated)
@@ -71,9 +87,10 @@ export const paymentService = {
 
     // Try Express backend API
     try {
+      const headers = await getAuthHeaders();
       const res = await fetch('/api/payments/create', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify(newPayment),
       });
       if (res.ok) {
@@ -171,13 +188,14 @@ export const paymentService = {
   }> {
     if (typeof window !== 'undefined') {
       try {
+        const headers = await getAuthHeaders();
         const res = await fetch('/api/payments/sandbox-simulate', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           body: JSON.stringify({ order_id: orderId, status: 'PAID' }),
         });
+        const json = await res.json().catch(() => ({}));
         if (res.ok) {
-          const json = await res.json();
           // Sync local cache status so UI stays consistent
           const local = this.getLocalPayments();
           const idx = local.findIndex((p) => p.order_id === orderId);
@@ -189,17 +207,19 @@ export const paymentService = {
           }
           return json;
         }
-        const errJson = await res.json().catch(() => ({}));
-        if (res.status === 403) {
-          return {
-            success: false,
-            status: 'FAILED',
-            message: errJson.message || 'Simulasi tidak diizinkan pada mode produksi.',
-            error: errJson.error || 'SANDBOX_DISABLED',
-          };
-        }
+        return {
+          success: false,
+          status: 'FAILED',
+          message: json.message || json.error || 'Simulasi pembayaran ditolak oleh server.',
+          error: json.error || 'SANDBOX_DISABLED',
+        };
       } catch {
-        // Fallback when backend server isn't reachable (e.g. unit tests)
+        return {
+          success: false,
+          status: 'FAILED',
+          message: 'Tidak dapat menghubungi endpoint simulasi server.',
+          error: 'SERVER_UNAVAILABLE',
+        };
       }
     }
 
@@ -228,7 +248,7 @@ export const paymentService = {
     is_duplicate?: boolean;
     error?: string;
   }> {
-    // 1. Send to server backend webhook if available in browser
+    // 1. In browser environments, ALWAYS delegate strictly to backend webhook verification (fail closed)
     if (typeof window !== 'undefined') {
       try {
         const res = await fetch('/api/payments/webhook', {
@@ -240,22 +260,35 @@ export const paymentService = {
           body: JSON.stringify(payload),
         });
 
+        const resJson = await res.json().catch(() => ({}));
         if (res.ok) {
-          return await res.json();
-        } else if (res.status === 401 || res.status === 403) {
-          return {
-            success: false,
-            status: 'FAILED',
-            message: 'Unauthorized Webhook: Invalid or tampered HMAC signature',
-            error: 'INVALID_SIGNATURE',
-          };
+          return resJson;
         }
+        return {
+          success: false,
+          status: 'FAILED',
+          message: resJson?.message || 'Unauthorized Webhook: Invalid or tampered HMAC signature',
+          error: resJson?.error || 'INVALID_SIGNATURE',
+        };
       } catch {
-        // Continue to local test runner fallback when server is not mounted
+        return {
+          success: false,
+          status: 'FAILED',
+          message: 'Layanan verifikasi webhook server tidak tersedia.',
+          error: 'WEBHOOK_UNAVAILABLE',
+        };
       }
     }
 
-    // 2. Offline / Node test-runner fallback
+    // 2. Offline / Node test-runner fallback (only reachable when typeof window === 'undefined' and !isSupabaseConfigured)
+    if (isSupabaseConfigured) {
+      return {
+        success: false,
+        status: 'FAILED',
+        message: 'Verifikasi webhook hanya dapat diproses melalui server.',
+        error: 'SERVER_REQUIRED',
+      };
+    }
     const local = this.getLocalPayments();
     const payment = local.find((p) => p.order_id === payload.order_id);
 

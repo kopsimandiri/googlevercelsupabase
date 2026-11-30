@@ -84,3 +84,26 @@ body {
   background-size: 200% 100%;
   animation: shimmer-gold 3s infinite ease-in-out;
 }
+
+@media print {
+  @page {
+    size: 85.6mm 53.98mm;
+    margin: 0;
+  }
+  body * {
+    visibility: hidden !important;
+  }
+  #kta-print-sheet,
+  #kta-print-sheet * {
+    visibility: visible !important;
+  }
+  #kta-print-sheet {
+    position: fixed !important;
+    inset: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: #ffffff !important;
+    z-index: 99999 !important;
+  }
+}

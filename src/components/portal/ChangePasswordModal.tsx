@@ -35,6 +35,11 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
     e.preventDefault();
     setErrorMessage('');
 
+    if (!oldPassword.trim()) {
+      setErrorMessage('Password saat ini wajib diisi untuk verifikasi keamanan.');
+      return;
+    }
+
     if (!newPassword.trim()) {
       setErrorMessage('Silakan masukkan password baru.');
       return;
@@ -59,7 +64,7 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
       const result = await memberService.updateMemberPassword(
         targetId,
         newPassword.trim(),
-        oldPassword.trim() || undefined
+        oldPassword.trim()
       );
 
       if (result.success) {
@@ -160,10 +165,10 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
                 </div>
               </div>
 
-              {/* Password Lama (Opsional) */}
+              {/* Password Lama (Wajib) */}
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-stone-700 block">
-                  Password Saat Ini (Opsional)
+                  Password Saat Ini <span className="text-rose-500">*</span>
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-stone-400">
@@ -171,9 +176,10 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
                   </div>
                   <input
                     type={showOld ? 'text' : 'password'}
+                    required
                     value={oldPassword}
                     onChange={(e) => setOldPassword(e.target.value)}
-                    placeholder="Masukkan password saat ini jika ada"
+                    placeholder="Masukkan password Anda saat ini"
                     className="w-full pl-9 pr-10 py-2.5 text-xs sm:text-sm rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:border-transparent"
                   />
                   <button

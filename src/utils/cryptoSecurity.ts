@@ -1,8 +1,7 @@
 import crypto from 'crypto';
 
 export const PAYMENT_GATEWAY_WEBHOOK_SECRET =
-  (typeof process !== 'undefined' && process.env?.PAYMENT_GATEWAY_SECRET) ||
-  'kopsim_live_webhook_secret_key_2026';
+  (typeof process !== 'undefined' && process.env?.PAYMENT_GATEWAY_SECRET) || '';
 
 /**
  * Generate HMAC SHA256 Webhook Signature
@@ -11,6 +10,9 @@ export function generateWebhookSignature(
   payloadString: string,
   secret: string = PAYMENT_GATEWAY_WEBHOOK_SECRET
 ): string {
+  if (!secret) {
+    throw new Error('PAYMENT_GATEWAY_SECRET is not configured');
+  }
   return crypto.createHmac('sha256', secret).update(payloadString).digest('hex');
 }
 
@@ -22,11 +24,7 @@ export function verifyWebhookSignature(
   signature: string,
   secret: string = PAYMENT_GATEWAY_WEBHOOK_SECRET
 ): boolean {
-  if (!signature) return false;
-  // Sandbox test bypass token
-  if (signature === 'VALID_GATEWAY_SIGNATURE' || signature.startsWith('sig_valid_')) {
-    return true;
-  }
+  if (!signature || !secret) return false;
   try {
     const expected = crypto.createHmac('sha256', secret).update(payloadString).digest('hex');
     if (expected.length !== signature.length) return false;

@@ -7,8 +7,26 @@ import {
   NotificationStatus,
 } from '../types/database';
 
+import { quotePostgrestFilterValue } from '../utils/postgrest';
+
 let inMemoryJobs: NotificationJobRecord[] | null = null;
 let inMemoryUserNotifs: UserNotificationRecord[] | null = null;
+
+async function getNotificationAuthHeaders(): Promise<Record<string, string>> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const client = getSupabaseClient();
+  if (client) {
+    try {
+      const { data } = await client.auth.getSession();
+      if (data?.session?.access_token) {
+        headers.Authorization = `Bearer ${data.session.access_token}`;
+      }
+    } catch {
+      // ignore
+    }
+  }
+  return headers;
+}
 
 export const notificationService = {
   /**
@@ -45,9 +63,10 @@ export const notificationService = {
 
     // Forward to server backend queue endpoint if available
     try {
+      const headers = await getNotificationAuthHeaders();
       const res = await fetch('/api/notifications/queue', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify(newJob),
       });
       if (res.ok) {
@@ -113,7 +132,7 @@ export const notificationService = {
         .order('created_at', { ascending: false });
 
       if (userId) {
-        query = query.or(`user_id.eq.${userId},user_id.eq.ALL`);
+        query = query.or(`user_id.eq.${quotePostgrestFilterValue(userId)},user_id.eq.ALL`);
       }
 
       const { data, error } = await query;
@@ -166,7 +185,7 @@ export const notificationService = {
         .update({ is_read: true, read_at: new Date().toISOString() })
         .eq('is_read', false);
       if (userId) {
-        query = query.or(`user_id.eq.${userId},user_id.eq.ALL`);
+        query = query.or(`user_id.eq.${quotePostgrestFilterValue(userId)},user_id.eq.ALL`);
       }
       const { error } = await query;
       if (error) {
@@ -250,9 +269,10 @@ export const notificationService = {
    */
   async retryJob(jobId: string): Promise<{ success: boolean; error?: string }> {
     try {
+      const headers = await getNotificationAuthHeaders();
       const res = await fetch(`/api/notifications/process`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ job_id: jobId }),
       });
       if (res.ok) {

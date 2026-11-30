@@ -74,9 +74,10 @@ export const PublicRegisterModal: React.FC<PublicRegisterModalProps> = ({
   const [selectedRekening, setSelectedRekening] = useState<string>('BSI 3331239991 - KOPSIM');
   const [isLoadingBanks, setIsLoadingBanks] = useState(false);
 
-  // Kredensial Login yang diterbitkan untuk anggota baru
+  // Kredensial Login yang dibuat pendaftar untuk Portal Anggota
   const [issuedUsername, setIssuedUsername] = useState<string>('');
-  const [issuedPassword, setIssuedPassword] = useState<string>('123456');
+  const [password, setPassword] = useState<string>('');
+  const [confirmPassword, setConfirmPassword] = useState<string>('');
 
   // State Bukti Transfer Upload
   const [proofFile, setProofFile] = useState<File | null>(null);
@@ -164,6 +165,8 @@ export const PublicRegisterModal: React.FC<PublicRegisterModalProps> = ({
       setUploadedFileUrl(null);
       setCopiedRekening(false);
       setIssuedUsername('');
+      setPassword('');
+      setConfirmPassword('');
     }
   }, [isOpen]);
 
@@ -244,13 +247,21 @@ export const PublicRegisterModal: React.FC<PublicRegisterModalProps> = ({
       showToast('Nomor WhatsApp / HP tidak valid.', 'error');
       return;
     }
+    const cleanPassword = password.trim();
+    if (cleanPassword.length < 6) {
+      showToast('Password login Portal Anggota minimal 6 karakter.', 'error');
+      return;
+    }
+    if (cleanPassword !== confirmPassword.trim()) {
+      showToast('Konfirmasi password login tidak cocok.', 'error');
+      return;
+    }
 
     setIsSubmitting(true);
     try {
-      // 1. Generate username unik berbasis lower(namadepan) dan password default 123456
+      // 1. Generate username unik berbasis lower(namadepan) dan gunakan password pilihan pendaftar
       const generatedUsername = await memberService.generateUniqueUsername(nama.trim());
       setIssuedUsername(generatedUsername);
-      setIssuedPassword('123456');
 
       // 2. Simpan pendaftaran anggota baru ke Supabase
       const res = await memberService.saveMember(
@@ -274,8 +285,8 @@ export const PublicRegisterModal: React.FC<PublicRegisterModalProps> = ({
           email: email.trim(),
           work_area: plantation,
           username: generatedUsername,
-          legacy_password_hash: '123456',
-          password: '123456',
+          legacy_password_hash: cleanPassword,
+          password: cleanPassword,
         }
       );
 
@@ -446,8 +457,8 @@ export const PublicRegisterModal: React.FC<PublicRegisterModalProps> = ({
                       <strong className="font-mono text-emerald-900 text-xs">{issuedUsername}</strong>
                     </div>
                     <div className="p-2 bg-white rounded-lg border border-stone-200">
-                      <span className="text-[10px] text-stone-500 block">Password Default:</span>
-                      <strong className="font-mono text-emerald-900 text-xs">{issuedPassword}</strong>
+                      <span className="text-[10px] text-stone-500 block">Password:</span>
+                      <strong className="text-emerald-900 text-[11px]">Sesuai yang Anda buat</strong>
                     </div>
                   </div>
                   <p className="text-[10px] text-stone-500">
@@ -597,6 +608,38 @@ export const PublicRegisterModal: React.FC<PublicRegisterModalProps> = ({
                     onChange={(e) => setPekerjaan(e.target.value)}
                     placeholder="Wiraswasta / Petani / Karyawan"
                     className="w-full px-3 py-2 bg-stone-50 border border-stone-300 rounded-lg focus:outline-hidden text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-stone-700 font-semibold mb-1">
+                    Buat Password Portal (Min. 6 Karakter) *
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Minimal 6 karakter"
+                    className="w-full px-3 py-2 bg-stone-50 border border-stone-300 rounded-lg focus:outline-hidden font-mono text-xs"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-stone-700 font-semibold mb-1">
+                    Konfirmasi Password Portal *
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Ulangi password portal"
+                    className="w-full px-3 py-2 bg-stone-50 border border-stone-300 rounded-lg focus:outline-hidden font-mono text-xs"
                   />
                 </div>
               </div>

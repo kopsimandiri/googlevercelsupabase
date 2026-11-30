@@ -176,48 +176,10 @@ export const KTACard: React.FC<KTACardProps> = ({
     };
   }, [memberData]);
 
-  // 3. Print Function
+  // 3. Print Function (React @media print DOM printing, without window.open/document.write)
   const handlePrint = () => {
     if (!previewUrl) return;
-
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
-      alert('Izinkan pop-up untuk mencetak KTA.');
-      return;
-    }
-
-    printWindow.document.write(`
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <title>Cetak KTA - ${memberData?.full_name || 'KOPSIM'}</title>
-          <style>
-            @page {
-              size: 85.6mm 53.98mm;
-              margin: 0;
-            }
-            body {
-              margin: 0;
-              padding: 0;
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              background: #fff;
-            }
-            img {
-              width: 85.6mm;
-              height: 53.98mm;
-              object-fit: contain;
-              display: block;
-            }
-          </style>
-        </head>
-        <body>
-          <img src="${previewUrl}" onload="window.print();window.close();" />
-        </body>
-      </html>
-    `);
-    printWindow.document.close();
+    window.print();
   };
 
   // 4. PDF Export
@@ -251,6 +213,17 @@ export const KTACard: React.FC<KTACardProps> = ({
       {/* Hidden Master Canvases */}
       <canvas ref={canvasRef} className="hidden" />
       <canvas ref={blankoCanvasRef} className="hidden" />
+
+      {/* Dedicated Print-Only KTA Image Container (rendered via @media print) */}
+      {previewUrl && (
+        <div id="kta-print-sheet" className="hidden print:flex items-center justify-center bg-white">
+          <img
+            src={previewUrl}
+            alt={`Cetak KTA ${memberData?.full_name || 'KOPSIM'}`}
+            className="w-[85.6mm] h-[53.98mm] object-contain block"
+          />
+        </div>
+      )}
 
       {/* Main KTA Card Preview (CR80 2026 x 1276 px Ratio) */}
       <div className="relative w-full aspect-[2026/1276] bg-stone-100 rounded-2xl overflow-hidden border border-stone-200 shadow-xl flex items-center justify-center">

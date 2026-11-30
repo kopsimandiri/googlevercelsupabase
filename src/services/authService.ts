@@ -102,29 +102,24 @@ async function ensureMemberSupabaseSession(
   return false;
 }
 
+const MASTER_ADMIN_EMAILS = new Set([
+  'koperasi.simandiri@gmail.com',
+  'admin@kopsim.id',
+  'admin@kopsimmandiri.id',
+  'admin@koperasi.simandiri.id',
+]);
+
 /**
  * Resolves user profile and role details securely from Supabase database tables (profiles, user_roles, roles)
- * Role resolution authority grants full administrative privileges for authorized admin accounts (e.g. koperasi.simandiri@gmail.com).
+ * Role resolution authority grants full administrative privileges only for explicit allowlisted admin accounts,
+ * signed app_metadata, or verified database role assignments.
  */
 async function resolveUserSession(client: any, user: any): Promise<UserSession> {
   const emailLower = (user.email || '').toLowerCase().trim();
+  const isMasterAdminEmail = MASTER_ADMIN_EMAILS.has(emailLower);
 
-  // Primary administrator and management identification
-  const isMasterAdminEmail = 
-    emailLower === 'koperasi.simandiri@gmail.com' ||
-    emailLower === 'admin@kopsim.id' ||
-    emailLower === 'admin@koperasi.simandiri.id' ||
-    emailLower.startsWith('admin') ||
-    emailLower.includes('admin@') ||
-    emailLower.includes('pengurus') ||
-    emailLower.includes('superadmin');
-
-  const isDirectorEmail = 
-    emailLower.includes('direksi') ||
-    emailLower.includes('direktur');
-
-  // Supabase auth user/app metadata role detection
-  const metaRole = String(user.app_metadata?.role || user.user_metadata?.role || '').toUpperCase();
+  // Supabase auth signed app_metadata role detection (never trust user-writable user_metadata)
+  const metaRole = String(user.app_metadata?.role || '').toUpperCase();
 
   let role: UserRole = 'ANGGOTA';
   let defaultName = user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split('@')[0] || 'Pengguna KOPSIM';
@@ -134,7 +129,7 @@ async function resolveUserSession(client: any, user: any): Promise<UserSession> 
     if (!user.user_metadata?.full_name && !user.user_metadata?.name) {
       defaultName = 'Administrator Pusat KOPSIM';
     }
-  } else if (isDirectorEmail || metaRole === 'DIRECTOR' || metaRole === 'DIREKTUR') {
+  } else if (metaRole === 'DIRECTOR' || metaRole === 'DIREKTUR') {
     role = 'DIRECTOR';
     if (!user.user_metadata?.full_name && !user.user_metadata?.name) {
       defaultName = 'Direktur Utama KOPSIM';
@@ -142,8 +137,8 @@ async function resolveUserSession(client: any, user: any): Promise<UserSession> 
   }
 
   let fullName = defaultName;
-  let memberId = user.user_metadata?.member_id as string | undefined;
-  let memberNo = (user.user_metadata?.member_no || user.app_metadata?.member_no) as string | undefined;
+  let memberId = user.app_metadata?.member_id as string | undefined;
+  let memberNo = user.app_metadata?.member_no as string | undefined;
 
   try {
     // 1. Query public.profiles
@@ -433,111 +428,9 @@ export const authService = {
         if (rpcErr.message && !rpcErr.message.includes('function') && !rpcErr.message.includes('not find')) {
           throw rpcErr;
         }
-        console.warn('RPC verify_member_login unavailable, attempting secure member verification query:', rpcErr);
+        throw new Error('Layanan verifikasi anggota server belum siap. Silakan hubungi administrator.');
       }
-
-      // 2. Direct secure query against public.members table
-      try {
-        let query = client
-          .from('members')
-          .select('id, member_no, registered_at, full_name, gender, province, city, address, occupation, username, birth_date, birth_place, nik, work_area, legacy_password_hash, avatar_url, status');
-
-        // Check if cleanUsername is numeric (e.g. searching by bigint id)
-        const isNumeric = /^\d+$/.test(cleanUsername);
-        if (isNumeric) {
-          query = query.or(`username.ilike.${cleanUsername},member_no.ilike.${cleanUsername},nik.eq.${cleanUsername},id.eq.${cleanUsername}`);
-        } else {
-          query = query.or(`username.ilike.${cleanUsername},member_no.ilike.${cleanUsername},nik.eq.${cleanUsername}`);
-        }
-
-        const { data: memberRows, error: searchErr } = await query.limit(5);
-
-        if (!searchErr && memberRows && memberRows.length > 0) {
-          const target = cleanUsername.toLowerCase();
-          const matchedRaw = memberRows.find((m: any) => {
-            const u = (m.username || '').trim().toLowerCase();
-            const n = (m.member_no || '').trim().toLowerCase();
-            const nik = (m.nik || '').trim().toLowerCase();
-            const i = String(m.id || '').trim().toLowerCase();
-            return u === target || n === target || nik === target || i === target;
-          });
-
-          if (matchedRaw) {
-            const m = matchedRaw;
-            if (m.status === 'NONAKTIF' || m.status === 'SUSPENDED') {
-              throw new Error('Status keanggotaan Anda sedang tidak aktif. Silakan hubungi pengurus.');
-            }
-
-            const storedHash = String(m.legacy_password_hash || (m as any).password || '').trim();
-            // Strict match against stored password hash
-            const isValid = storedHash !== '' && (cleanPassword === storedHash);
-
-            if (isValid) {
-              const mapped = mapSupabaseMemberRowToMemberRecord(m);
-              let resolvedProofUrl = mapped.transfer_proof_url || (m as any).transfer_proof_url || '';
-              if (!resolvedProofUrl) {
-                try {
-                  const { data: regProof } = await client.rpc('get_member_registration_proof', {
-                    p_member_no: mapped.id,
-                    p_member_name: mapped.nama || '',
-                  });
-                  if (typeof regProof === 'string' && regProof.trim()) {
-                    resolvedProofUrl = regProof.trim();
-                  }
-                } catch {
-                  // ignore
-                }
-              }
-
-              const memberSession: UserSession = {
-                id: mapped.id,
-                name: mapped.nama || 'Anggota KOPSIM',
-                email: `${mapped.id.toLowerCase()}@anggota.kopsim.id`,
-                role: 'ANGGOTA',
-                memberId: String(m.id || mapped.id),
-                memberNo: mapped.id,
-                username: m.username || mapped.username || cleanUsername,
-                workArea: mapped.plantation || 'PUSAT JAKARTA',
-                nikMasked: maskNik(mapped.nik || (m as any).nik || ''),
-                gender: mapped.gender || 'L',
-                address: mapped.alamat || '',
-                city: mapped.kota || 'Jakarta Pusat',
-                province: mapped.provinsi || 'DKI Jakarta',
-                occupation: mapped.pekerjaan || 'Anggota Koperasi',
-                birthDate: mapped.tgl_lahir || '1990-01-01',
-                birthPlace: (mapped as any).tempat_lahir || (m as any).birth_place || 'Jakarta',
-                status: (mapped as any).status || 'AKTIF',
-                avatarUrl: (mapped as any).avatar_url || (m as any).avatar_url || '',
-                transferProofUrl: resolvedProofUrl,
-                loginTime: new Date().toISOString(),
-              };
-
-              inMemoryMemberSession = memberSession;
-              lastResolvedSession = memberSession;
-              await ensureMemberSupabaseSession(
-                client,
-                {
-                  email: memberSession.email,
-                  memberNo: memberSession.memberNo || memberSession.id,
-                  memberId: memberSession.memberId,
-                  fullName: memberSession.name,
-                },
-                cleanUsername,
-                cleanPassword
-              );
-
-              return memberSession;
-            } else {
-              throw new Error('Password anggota yang Anda masukkan tidak sesuai.');
-            }
-          }
-        }
-      } catch (tableErr: any) {
-        if (tableErr.message && (tableErr.message.includes('Password') || tableErr.message.includes('Status'))) {
-          throw tableErr;
-        }
-        console.warn('Direct member table verification error:', tableErr);
-      }
+      throw new Error('Username atau password anggota tidak valid.');
     }
 
     // 3. Offline / Unit Test fallback ONLY when Supabase is not configured
@@ -676,13 +569,6 @@ export const authService = {
 
     // 2. Check for active in-memory member session
     if (inMemoryMemberSession) {
-      const emailLower = (inMemoryMemberSession.email || '').toLowerCase();
-      if (emailLower === 'koperasi.simandiri@gmail.com' || emailLower.includes('admin')) {
-        return {
-          ...inMemoryMemberSession,
-          role: 'ADMIN',
-        };
-      }
       return inMemoryMemberSession;
     }
 

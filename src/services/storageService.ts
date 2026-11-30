@@ -1216,19 +1216,17 @@ export async function getSignedProofUrlDetailed(
     }
   }
 
-  // 3. Probe terkontrol HANYA jika Signed URL gagal karena sesi/API/Service Key (BUKAN ditolak RLS/FORBIDDEN)
-  //    Jika bucket di Supabase memang diset public=TRUE dan URL /object/public/ dapat diakses (HTTP 200), tampilkan gambar.
-  //    Jika bucket privat (public=FALSE), Supabase menolak akses langsung sehingga fallback tetap diblokir dengan aman.
+  // 3. Probe terkontrol HANYA jika sesi login aktif dan Signed URL gagal karena Service Key/API (BUKAN ditolak RLS/NO_SESSION)
   const canProbePublicBucket =
     options?.allowPublicBucketProbe !== false &&
     typeof fetch !== 'undefined' &&
     typeof window !== 'undefined' &&
+    hasClientSession &&
     !clientRlsDenied &&
     serverReason !== 'RLS_DENIED' &&
     serverReason !== 'NOT_FOUND' &&
-    (serverReason === 'NO_SESSION' ||
-      serverReason === 'MISSING_SERVICE_KEY' ||
-      serverReason === 'API_UNAVAILABLE');
+    serverReason !== 'NO_SESSION' &&
+    (serverReason === 'MISSING_SERVICE_KEY' || serverReason === 'API_UNAVAILABLE');
 
   if (canProbePublicBucket) {
     const envUrl = getSupabaseUrl().replace(/\/+$/, '');
@@ -1388,9 +1386,20 @@ export async function uploadMemberProof(
   try {
     if (typeof FileReader !== 'undefined' && typeof fetch !== 'undefined') {
       const dataUrl = await fileToDataUrl(file);
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (client) {
+        try {
+          const { data: sessionData } = await client.auth.getSession();
+          if (sessionData?.session?.access_token) {
+            headers.Authorization = `Bearer ${sessionData.session.access_token}`;
+          }
+        } catch {
+          // ignore
+        }
+      }
       const resp = await fetch('/api/storage/upload-proof', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           path: storagePath,
           mimeType,

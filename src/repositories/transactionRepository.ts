@@ -1,5 +1,6 @@
 import { getSupabaseClient } from '../lib/supabase';
 import { TransactionRecord } from '../types/database';
+import { quotePostgrestFilterValue } from '../utils/postgrest';
 
 export interface TransactionFilters {
   referal?: 'KOPERASI' | 'PROJECT';
@@ -67,12 +68,13 @@ export const transactionRepository = {
     }
 
     try {
-      const isNum = /^\d+$/.test(id);
+      const cleanId = String(id || '').trim();
+      const isNum = /^\d+$/.test(cleanId);
       let query = client.from('transactions').delete();
       if (isNum) {
-        query = query.or(`id.eq.${id},transaction_no.eq.${id}`);
+        query = query.or(`id.eq.${cleanId},transaction_no.eq.${quotePostgrestFilterValue(cleanId)}`);
       } else {
-        query = query.eq('transaction_no', id);
+        query = query.eq('transaction_no', cleanId);
       }
       const { error } = await query;
       return { success: !error, error };
