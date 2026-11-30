@@ -368,68 +368,79 @@ export const authService = {
 
     // 1. Primary Authentication: RPC check against Supabase
     if (client) {
-      try {
-        const { data, error } = await client.rpc('verify_member_login', {
-          p_username: cleanUsername,
-          p_password: cleanPassword,
-        });
+      const { data, error } = await client.rpc('verify_member_login', {
+        p_username: cleanUsername,
+        p_password: cleanPassword,
+      });
 
-        if (!error && data) {
-          if (!data.success) {
-            throw new Error(data.message || 'Username atau password anggota tidak valid.');
-          }
-
-          if (data.member) {
-            const m = data.member;
-            const memberSession: UserSession = {
-              id: m.id || m.member_no,
-              name: m.full_name || 'Anggota KOPSIM',
-              email: `${(m.member_no || 'anggota').toLowerCase()}@anggota.kopsim.id`,
-              role: 'ANGGOTA',
-              memberId: m.id !== undefined && m.id !== null ? String(m.id) : m.member_no,
-              memberNo: m.member_no || String(m.id || ''),
-              username: m.username || cleanUsername,
-              workArea: m.work_area || 'PUSAT JAKARTA',
-              nikMasked: maskNik(m.nik),
-              gender: m.gender || 'L',
-              address: m.address || '',
-              city: m.city || 'Jakarta Pusat',
-              province: m.province || 'DKI Jakarta',
-              occupation: m.occupation || 'Anggota Koperasi',
-              birthDate: m.birth_date || '1990-01-01',
-              birthPlace: m.birth_place || 'Jakarta',
-              status: m.status || 'AKTIF',
-              avatarUrl: m.avatar_url || '',
-              transferProofUrl: m.transfer_proof_url || '',
-              loginTime: new Date().toISOString(),
-            };
-
-            // Simpan sesi anggota di memori sebelum signInWithPassword agar onAuthStateChange tidak menimpa memberNo
-            inMemoryMemberSession = memberSession;
-            lastResolvedSession = memberSession;
-
-            // Sinkronisasi sesi Supabase Auth agar anggota memperoleh JWT authenticated untuk RLS & Signed URL
-            await ensureMemberSupabaseSession(
-              client,
-              {
-                email: memberSession.email,
-                memberNo: memberSession.memberNo || memberSession.id,
-                memberId: memberSession.memberId,
-                fullName: memberSession.name,
-              },
-              cleanUsername,
-              cleanPassword
-            );
-
-            return memberSession;
-          }
+      if (error) {
+        console.error('[Auth] verify_member_login RPC error:', error);
+        const errMsg = String(error.message || '');
+        if (
+          error.code === '42883' ||
+          error.code === '42501' ||
+          /crypt|gen_salt|does not exist|not find|schema cache|permission denied/i.test(errMsg)
+        ) {
+          throw new Error(
+            `Layanan verifikasi anggota server belum siap (${errMsg}). Pastikan migrasi SQL terbaru sudah dijalankan.`
+          );
         }
-      } catch (rpcErr: any) {
-        if (rpcErr.message && !rpcErr.message.includes('function') && !rpcErr.message.includes('not find')) {
-          throw rpcErr;
-        }
-        throw new Error('Layanan verifikasi anggota server belum siap. Silakan hubungi administrator.');
+        throw new Error(errMsg || 'Gagal memverifikasi akun anggota ke server.');
       }
+
+      if (data) {
+        if (!data.success) {
+          throw new Error(data.message || 'Username atau password anggota tidak valid.');
+        }
+
+        if (data.member) {
+          const m = data.member;
+          const cleanMemberNo = String(m.member_no || m.id || 'anggota').trim();
+          const emailLocalPart = cleanMemberNo.toLowerCase().replace(/\s+/g, '');
+          const memberSession: UserSession = {
+            id: m.id || m.member_no,
+            name: m.full_name || 'Anggota KOPSIM',
+            email: `${emailLocalPart || 'anggota'}@anggota.kopsim.id`,
+            role: 'ANGGOTA',
+            memberId: m.id !== undefined && m.id !== null ? String(m.id) : m.member_no,
+            memberNo: cleanMemberNo,
+            username: m.username || cleanUsername,
+            workArea: m.work_area || 'PUSAT JAKARTA',
+            nikMasked: maskNik(m.nik),
+            gender: m.gender || 'L',
+            address: m.address || '',
+            city: m.city || 'Jakarta Pusat',
+            province: m.province || 'DKI Jakarta',
+            occupation: m.occupation || 'Anggota Koperasi',
+            birthDate: m.birth_date || '1990-01-01',
+            birthPlace: m.birth_place || 'Jakarta',
+            status: m.status || 'AKTIF',
+            avatarUrl: m.avatar_url || '',
+            transferProofUrl: m.transfer_proof_url || '',
+            loginTime: new Date().toISOString(),
+          };
+
+          // Simpan sesi anggota di memori sebelum signInWithPassword agar onAuthStateChange tidak menimpa memberNo
+          inMemoryMemberSession = memberSession;
+          lastResolvedSession = memberSession;
+
+          // Sinkronisasi sesi Supabase Auth agar anggota memperoleh JWT authenticated untuk RLS & Signed URL
+          await ensureMemberSupabaseSession(
+            client,
+            {
+              email: memberSession.email,
+              memberNo: memberSession.memberNo || memberSession.id,
+              memberId: memberSession.memberId,
+              fullName: memberSession.name,
+            },
+            cleanUsername,
+            cleanPassword
+          );
+
+          return memberSession;
+        }
+      }
+
       throw new Error('Username atau password anggota tidak valid.');
     }
 

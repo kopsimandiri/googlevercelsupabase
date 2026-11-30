@@ -16,7 +16,11 @@
 --   5. Memperketat policy INSERT pada member_registrations, audit_logs, dan storage.objects.
 -- ==============================================================================
 
-CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+CREATE SCHEMA IF NOT EXISTS extensions;
+CREATE EXTENSION IF NOT EXISTS "pgcrypto" WITH SCHEMA extensions;
+
+-- Pastikan sesi migrasi dapat menemukan fungsi pgcrypto baik di schema public maupun extensions
+SET search_path TO public, extensions;
 
 -- ==============================================================================
 -- 1. MIGRASI BCRYPT UNTUK PASSWORD ANGGOTA LEGACY YANG MASIH PLAINTEXT
@@ -248,7 +252,7 @@ CREATE OR REPLACE FUNCTION public.guard_members_sensitive_columns()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
 DECLARE
   v_is_admin_ctx BOOLEAN;
@@ -297,7 +301,7 @@ CREATE OR REPLACE FUNCTION public.hash_members_password_on_insert()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
 BEGIN
   IF COALESCE(TRIM(NEW.legacy_password_hash), '') <> ''
@@ -318,6 +322,86 @@ CREATE TRIGGER trg_hash_members_password_on_insert
 -- 4. HARDENED AUTHENTICATION & SELF-SERVICE MUTATION RPCS
 -- ==============================================================================
 
+CREATE OR REPLACE FUNCTION public.verify_member_login(p_username text, p_password text)
+RETURNS json
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_member public.members%ROWTYPE;
+  v_clean_username text;
+  v_clean_password text;
+  v_proof_url text;
+  v_matched boolean := false;
+BEGIN
+  v_clean_username := LOWER(TRIM(COALESCE(p_username, '')));
+  v_clean_password := TRIM(COALESCE(p_password, ''));
+
+  IF v_clean_username = '' OR v_clean_password = '' THEN
+    RETURN json_build_object('success', false, 'message', 'Username dan password wajib diisi.');
+  END IF;
+
+  SELECT * INTO v_member
+  FROM public.members
+  WHERE LOWER(COALESCE(username, '')) = v_clean_username
+     OR LOWER(COALESCE(member_no, '')) = v_clean_username
+     OR LOWER(id::text) = v_clean_username
+     OR LOWER(COALESCE(nik, '')) = v_clean_username
+  LIMIT 1;
+
+  IF NOT FOUND THEN
+    RETURN json_build_object('success', false, 'message', 'Akun anggota dengan username tersebut tidak ditemukan.');
+  END IF;
+
+  IF UPPER(COALESCE(v_member.status, '')) IN ('NONAKTIF', 'SUSPENDED') THEN
+    RETURN json_build_object('success', false, 'message', 'Status keanggotaan Anda sedang tidak aktif. Silakan hubungi pengurus.');
+  END IF;
+
+  IF COALESCE(TRIM(v_member.legacy_password_hash), '') <> '' THEN
+    IF v_member.legacy_password_hash LIKE '$2%' THEN
+      v_matched := (v_member.legacy_password_hash = crypt(v_clean_password, v_member.legacy_password_hash));
+    ELSE
+      v_matched := (v_member.legacy_password_hash = v_clean_password);
+    END IF;
+  END IF;
+
+  IF NOT v_matched THEN
+    RETURN json_build_object('success', false, 'message', 'Password yang dimasukkan tidak sesuai.');
+  END IF;
+
+  SELECT mr.transfer_proof_url INTO v_proof_url
+  FROM public.member_registrations mr
+  WHERE (COALESCE(mr.member_no, '') <> '' AND LOWER(mr.member_no) = LOWER(COALESCE(v_member.member_no, '')))
+     OR LOWER(TRIM(COALESCE(mr.full_name, ''))) = LOWER(TRIM(COALESCE(v_member.full_name, '')))
+  ORDER BY mr.submitted_at DESC NULLS LAST, mr.created_at DESC
+  LIMIT 1;
+
+  RETURN json_build_object(
+    'success', true,
+    'member', json_build_object(
+      'id', v_member.id,
+      'member_no', v_member.member_no,
+      'registered_at', v_member.registered_at,
+      'full_name', v_member.full_name,
+      'gender', v_member.gender,
+      'province', v_member.province,
+      'city', v_member.city,
+      'address', v_member.address,
+      'occupation', v_member.occupation,
+      'username', v_member.username,
+      'birth_date', v_member.birth_date,
+      'birth_place', v_member.birth_place,
+      'nik', v_member.nik,
+      'work_area', v_member.work_area,
+      'avatar_url', COALESCE(v_member.avatar_url, ''),
+      'transfer_proof_url', COALESCE(v_proof_url, ''),
+      'status', v_member.status
+    )
+  );
+END;
+$$;
+
 CREATE OR REPLACE FUNCTION public.change_member_password(
   p_member_no text,
   p_new_password text,
@@ -326,7 +410,7 @@ CREATE OR REPLACE FUNCTION public.change_member_password(
 RETURNS json
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
 DECLARE
   v_clean_pass text;
@@ -942,6 +1026,8 @@ GRANT EXECUTE ON FUNCTION public.get_member_digital_agreements(TEXT) TO authenti
 
 REVOKE ALL ON FUNCTION public.get_member_registration_proof(TEXT, TEXT) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_member_registration_proof(TEXT, TEXT) TO authenticated, service_role;
+
+GRANT EXECUTE ON FUNCTION public.verify_member_login(TEXT, TEXT) TO anon, authenticated, service_role;
 
 REVOKE ALL ON FUNCTION public.change_member_password(TEXT, TEXT, TEXT) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.change_member_password(TEXT, TEXT, TEXT) TO authenticated, service_role;
