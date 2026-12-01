@@ -22,6 +22,7 @@ export const ROUTE_DEFINITIONS: RouteMapping[] = [
   { path: '/berita', page: 'NEWS_LIST', boundary: 'PUBLIC' },
   { path: '/berita/detail', page: 'NEWS_DETAIL', boundary: 'PUBLIC' },
   { path: '/proyek', page: 'PORTOFOLIO', boundary: 'PUBLIC' },
+  { path: '/katalog-hasil-laut', page: 'KATALOG_HASIL_LAUT', boundary: 'PUBLIC' },
   { path: '/berkas', page: 'FILES', boundary: 'PUBLIC' },
   { path: '/pembiayaan', page: 'LOANS', boundary: 'PUBLIC' },
   { path: '/notifikasi', page: 'NOTIFICATIONS', boundary: 'PUBLIC' },
@@ -49,6 +50,7 @@ export const ROUTE_DEFINITIONS: RouteMapping[] = [
   { path: '/admin/projects', page: 'PROJECT', boundary: 'ADMIN', requiresAuth: true, requiredRoles: ['ADMIN', 'DIRECTOR'] },
   { path: '/admin/audit', page: 'DATABASE_AUDIT', boundary: 'ADMIN', requiresAuth: true, requiredRoles: ['ADMIN', 'DIRECTOR'] },
   { path: '/admin/news', page: 'NEWS_ADMIN', boundary: 'ADMIN', requiresAuth: true, requiredRoles: ['ADMIN', 'DIRECTOR'] },
+  { path: '/admin/katalog-laut', page: 'CATALOG_ADMIN', boundary: 'ADMIN', requiresAuth: true, requiredRoles: ['ADMIN', 'DIRECTOR'] },
 
   // ADMIN / MANAGEMENT — OPERASIONAL BISNIS (PERIKANAN AMBON)
   { path: '/admin/operasional/dashboard', page: 'OPS_INVENTORY_DASHBOARD', boundary: 'ADMIN', requiresAuth: true, requiredRoles: ['ADMIN', 'DIRECTOR'] },
@@ -79,6 +81,8 @@ export function pageToPath(page: ActivePage, subTab?: string): string {
       return subTab ? `/berita/${subTab}` : '/berita/detail';
     case 'PORTOFOLIO':
       return '/proyek';
+    case 'KATALOG_HASIL_LAUT':
+      return '/katalog-hasil-laut';
     case 'FILES':
       return '/berkas';
     case 'LOANS':
@@ -113,6 +117,8 @@ export function pageToPath(page: ActivePage, subTab?: string): string {
       return '/admin/audit';
     case 'NEWS_ADMIN':
       return '/admin/news';
+    case 'CATALOG_ADMIN':
+      return '/admin/katalog-laut';
     case 'OPS_INVENTORY_DASHBOARD':
       return '/admin/operasional/dashboard';
     case 'OPS_FISH_PRODUCTS':
@@ -181,6 +187,9 @@ export function pathToPage(currentPath: string): { page: ActivePage; tab?: strin
   }
   if (normalized.startsWith('/pembayaran')) {
     return { page: 'PAYMENTS', boundary: 'PUBLIC' };
+  }
+  if (normalized.startsWith('/katalog-hasil-laut')) {
+    return { page: 'KATALOG_HASIL_LAUT', boundary: 'PUBLIC' };
   }
   if (normalized.startsWith('/admin')) {
     return { page: 'REPORTS_DASHBOARD', boundary: 'ADMIN' };

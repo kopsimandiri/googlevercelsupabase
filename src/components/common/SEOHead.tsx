@@ -76,6 +76,17 @@ export const SEOHead: React.FC<SEOHeadProps> = ({ activePage, article }) => {
             image: `${BASE_URL}/assets/portfolio/perikanan-ikan-layang-ambon.jpg`,
           };
           break;
+        case 'KATALOG_HASIL_LAUT':
+          meta = {
+            title: 'Katalog Produk Hasil Laut Terkurasi — KOPSIM MANDIRI',
+            description:
+              'Katalog komoditas hasil laut KOPSIM Mandiri: Tuna & Pelagis Besar, Ikan Karang Premium, Pelagis Kecil, Seafood Non-Ikan, dan Hasil Laut Nusantara siap pasok B2B & Ekspor.',
+            keywords: 'katalog hasil laut, ekspor ikan kopsim, yellowfin tuna, kakap merah, kerapu, lobster, kepiting bakau',
+            canonicalPath: '/katalog-hasil-laut',
+            ogType: 'website',
+            image: `${BASE_URL}/assets/portfolio/perikanan-tuna-ambon.jpg`,
+          };
+          break;
         case 'MEMBER_PORTAL':
         case 'SIMPANAN':
           meta = {

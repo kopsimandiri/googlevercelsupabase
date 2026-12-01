@@ -107,6 +107,16 @@ const InventoryReportsModule = lazy(() =>
 const KTAVerificationView = lazy(() =>
   import('./components/kta/KTAVerificationView').then((m) => ({ default: m.KTAVerificationView }))
 );
+const PublicSeafoodCatalogView = lazy(() =>
+  import('./components/catalog/PublicSeafoodCatalogView').then((m) => ({
+    default: m.PublicSeafoodCatalogView,
+  }))
+);
+const SeafoodCatalogAdminModule = lazy(() =>
+  import('./components/catalog/SeafoodCatalogAdminModule').then((m) => ({
+    default: m.SeafoodCatalogAdminModule,
+  }))
+);
 
 import {
   Lock,
@@ -731,7 +741,25 @@ function AppContent() {
             <PortfolioMarketplaceView
               onOpenRegister={() => setShowRegisterModal(true)}
               onOpenLogin={() => setShowLoginModal(true)}
+              onOpenSeafoodCatalog={() => handleNavigate('KATALOG_HASIL_LAUT')}
             />
+          </PageContainer>
+        );
+
+      case 'KATALOG_HASIL_LAUT':
+        return (
+          <PageContainer
+            title="Katalog Produk Hasil Laut"
+            subtitle="Daftar komoditas perikanan & hasil laut Nusantara terkurasi untuk kemitraan B2B, Horeka, dan ekspor"
+            breadcrumbs={['Portal Publik', 'Katalog Produk Hasil Laut']}
+            idPrefix="seafood-catalog-public"
+          >
+            {renderModuleWithSuspense(
+              <PublicSeafoodCatalogView
+                onOpenAdminCatalog={() => handleNavigate('CATALOG_ADMIN')}
+              />,
+              'Katalog Hasil Laut'
+            )}
           </PageContainer>
         );
 
@@ -1004,6 +1032,24 @@ function AppContent() {
               onGoHome={() => handleNavigate('HOME')}
             >
               {renderModuleWithSuspense(<NewsAdminModule />, 'CMS Berita')}
+            </RoleGuard>
+          </PageContainer>
+        );
+
+      case 'CATALOG_ADMIN':
+        return (
+          <PageContainer
+            title="Kurasi Katalog Produk Hasil Laut (55 Item)"
+            subtitle="Pengelolaan kelompok, spesies ilmiah, bentuk olahan, foto produk, verifikasi cek izin, dan penerbitan ke katalog publik"
+            breadcrumbs={['Portal Internal', 'Kurasi Katalog Hasil Laut']}
+            idPrefix="seafood-catalog-admin-page"
+          >
+            <RoleGuard
+              allowedRoles={['ADMIN', 'DIRECTOR']}
+              onRequestLogin={() => setShowLoginModal(true)}
+              onGoHome={() => handleNavigate('HOME')}
+            >
+              {renderModuleWithSuspense(<SeafoodCatalogAdminModule />, 'Kurasi Katalog Hasil Laut')}
             </RoleGuard>
           </PageContainer>
         );

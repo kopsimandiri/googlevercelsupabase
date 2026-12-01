@@ -178,6 +178,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <span>Katalog Komoditas Sektor Riil</span>
               </button>
 
+              {/* Katalog Hasil Laut */}
+              <button
+                onClick={() => handleNavClick('KATALOG_HASIL_LAUT')}
+                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition-all ${
+                  activePage === 'KATALOG_HASIL_LAUT'
+                    ? 'bg-primary-700 text-white font-semibold shadow-xs'
+                    : 'text-stone-200 hover:bg-primary-800 hover:text-white'
+                }`}
+              >
+                <Fish className="w-4 h-4 shrink-0 text-amber-300" />
+                <span className="flex-1 text-left">Katalog Produk Hasil Laut</span>
+                <span className="text-[9px] bg-amber-500/20 text-amber-200 border border-amber-400/40 px-1.5 py-0.2 rounded font-bold">
+                  55 Item
+                </span>
+              </button>
+
               {/* Tata Kelola / GCG */}
               <button
                 onClick={() => handleNavClick('MANAJEMEN')}
@@ -544,6 +560,24 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   </div>
                   <span className="text-[9px] bg-emerald-700/60 text-emerald-200 border border-emerald-500/40 px-1 rounded font-bold">
                     CMS
+                  </span>
+                </button>
+
+                {/* 10b. Kurasi Katalog Hasil Laut */}
+                <button
+                  onClick={() => handleNavClick('CATALOG_ADMIN')}
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs transition-all ${
+                    activePage === 'CATALOG_ADMIN'
+                      ? 'bg-primary-700 text-white font-semibold shadow-xs'
+                      : 'text-stone-200 hover:bg-primary-800 hover:text-white'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <Fish className="w-4 h-4 shrink-0 text-amber-300" />
+                    <span className="text-stone-100 font-semibold">Kurasi Katalog Hasil Laut</span>
+                  </div>
+                  <span className="text-[9px] bg-amber-500/20 text-amber-200 border border-amber-400/40 px-1 rounded font-bold">
+                    55 Item
                   </span>
                 </button>
 

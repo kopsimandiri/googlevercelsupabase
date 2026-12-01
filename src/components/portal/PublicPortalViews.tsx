@@ -65,7 +65,8 @@ const MARKETPLACE_PRODUCTS: ProductItem[] = [
 export const PortfolioMarketplaceView: React.FC<{
   onOpenRegister?: () => void;
   onOpenLogin?: () => void;
-}> = ({ onOpenRegister, onOpenLogin }) => {
+  onOpenSeafoodCatalog?: () => void;
+}> = ({ onOpenRegister, onOpenLogin, onOpenSeafoodCatalog }) => {
   const { showToast } = useNotification();
   const [selectedProduct, setSelectedProduct] = useState<ProductItem | null>(null);
   const [selectedExposure, setSelectedExposure] = useState<ProjectExposure | null>(null);
@@ -371,6 +372,7 @@ export const PortfolioMarketplaceView: React.FC<{
 
       {/* SECTION 3: KATALOG KOMODITAS SIAP PASOK */}
       <div className="space-y-4" id="section-commodity-marketplace">
+        {/* Section Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-stone-200/80 pb-3">
           <div>
             <span className="text-[11px] font-bold uppercase tracking-widest text-primary-700 font-mono">
@@ -380,9 +382,18 @@ export const PortfolioMarketplaceView: React.FC<{
               Katalog Komoditas Siap Pasok (MOQ & Grade)
             </h3>
           </div>
-          <span className="text-xs text-text-muted">
-            Pemesanan pasokan reguler untuk industri, Horeka & ekspor
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            {onOpenSeafoodCatalog && (
+              <Button
+                variant="gold"
+                size="sm"
+                onClick={onOpenSeafoodCatalog}
+                rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
+              >
+                Katalog Khusus Hasil Laut (55 Komoditas)
+              </Button>
+            )}
+          </div>
         </div>
 
         {/* Product Grid */}
