@@ -433,9 +433,9 @@ export const seafoodCatalogService = {
         }
       }
 
-      const items = (itemsRes.data || []).map((row) =>
-        normalizePublicItem(row, photosByItemId, photosBySlug)
-      );
+      const items = (itemsRes.data || [])
+        .map((row) => normalizePublicItem(row, photosByItemId, photosBySlug))
+        .filter((item) => item.photos.length > 0);
       return { items, source: 'SUPABASE' };
     }
 
@@ -492,6 +492,7 @@ export const seafoodCatalogService = {
           photos,
         };
       })
+      .filter((item) => item.photos.length > 0)
       .sort((a, b) => a.group_urutan - b.group_urutan || a.urutan - b.urutan);
 
     return { items, source: 'LOCAL' };

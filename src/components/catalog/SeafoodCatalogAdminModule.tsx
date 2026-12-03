@@ -105,7 +105,9 @@ export const SeafoodCatalogAdminModule: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [groupFilter, setGroupFilter] = useState<string>('ALL');
   const [publishFilter, setPublishFilter] = useState<'ALL' | 'PUBLISHED' | 'DRAFT'>('ALL');
-  const [izinFilter, setIzinFilter] = useState<'ALL' | 'CEK_IZIN' | 'HAS_NOTES'>('ALL');
+  const [izinFilter, setIzinFilter] = useState<
+    'ALL' | 'HAS_PHOTO' | 'NO_PHOTO' | 'CEK_IZIN' | 'HAS_NOTES'
+  >('ALL');
   const [priorityFilter, setPriorityFilter] = useState<string>('ALL');
 
   // Editor Modal
@@ -171,6 +173,8 @@ export const SeafoodCatalogAdminModule: React.FC = () => {
       if (groupFilter !== 'ALL' && itemGroupCode !== groupFilter.toUpperCase()) return false;
       if (publishFilter === 'PUBLISHED' && !item.diterbitkan) return false;
       if (publishFilter === 'DRAFT' && item.diterbitkan) return false;
+      if (izinFilter === 'HAS_PHOTO' && (item.photos?.length || 0) === 0) return false;
+      if (izinFilter === 'NO_PHOTO' && (item.photos?.length || 0) > 0) return false;
       if (izinFilter === 'CEK_IZIN' && !item.cek_izin) return false;
       if (izinFilter === 'HAS_NOTES' && !item.catatan_internal.trim()) return false;
       if (priorityFilter !== 'ALL' && String(item.prioritas) !== priorityFilter) return false;
@@ -589,10 +593,16 @@ export const SeafoodCatalogAdminModule: React.FC = () => {
 
             <select
               value={izinFilter}
-              onChange={(e) => setIzinFilter(e.target.value as 'ALL' | 'CEK_IZIN' | 'HAS_NOTES')}
+              onChange={(e) =>
+                setIzinFilter(
+                  e.target.value as 'ALL' | 'HAS_PHOTO' | 'NO_PHOTO' | 'CEK_IZIN' | 'HAS_NOTES'
+                )
+              }
               className="px-3 py-2 text-xs bg-stone-50 border border-stone-200 rounded-xl"
             >
-              <option value="ALL">Kurasi: Semua</option>
+              <option value="ALL">Kurasi & Foto: Semua</option>
+              <option value="HAS_PHOTO">Tayang Publik / Ada Foto ({stats.withPhotos})</option>
+              <option value="NO_PHOTO">Belum Ada Foto ({stats.total - stats.withPhotos})</option>
               <option value="CEK_IZIN">Wajib Cek Izin ({stats.cekIzin})</option>
               <option value="HAS_NOTES">Ada Catatan Internal ({stats.withNotes})</option>
             </select>

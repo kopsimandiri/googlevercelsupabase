@@ -133,7 +133,17 @@ async function runPhase10Tests() {
     'Penerbitan Ikan Napoleon (cek_izin=true) ditolak jika belum ada konfirmasi verifikasi izin'
   );
 
-  // 5. Publish Item + Join Photo via 8-Char item_id & Verify Public Security
+  // 5. Publish Item without Photo (Must Stay Hidden) + Item with Photo (Must Appear)
+  const tuna = adminData.items.find((i) => i.id === 'P0101001')!;
+  const pubTuna = await seafoodCatalogService.setPublishStatus(tuna, true, false);
+  assert(pubTuna.success === true, 'Tuna Sirip Kuning (P0101001) berstatus diterbitkan=true tanpa foto');
+
+  const pubOnlyTunaNoPhoto = await seafoodCatalogService.getPublicCatalog();
+  assert(
+    pubOnlyTunaNoPhoto.items.length === 0,
+    'Item tanpa foto (Tuna Sirip Kuning) TIDAK dimunculkan di katalog publik meski diterbitkan=true'
+  );
+
   seafoodCatalogService.addInMemoryPhotoForTest({
     id: 'F102004A',
     item_id: 'P0102004',
@@ -155,7 +165,7 @@ async function runPhase10Tests() {
       pubAfter.items[0].slug === 'kakap-merah' &&
       pubAfter.items[0].photos.length === 1 &&
       pubAfter.items[0].photos[0].item_id === 'P0102004',
-    'Katalog publik menampilkan Kakap Merah (P0102004) beserta foto yang terhubung via item_id'
+    'Katalog publik hanya menampilkan item yang memiliki foto (Kakap Merah P0102004)'
   );
 
   const publicRow = pubAfter.items[0] as unknown as Record<string, unknown>;
@@ -166,7 +176,7 @@ async function runPhase10Tests() {
     'Output publik tidak mengandung kolom internal (prioritas, cek_izin, catatan_internal)'
   );
 
-  // 6. SQL Migration Alignment & Bucket Sync Verification
+  // 6. SQL Migration Alignment & Photo-Required View Verification
   const sqlPath = path.resolve(
     process.cwd(),
     'supabase/migrations/20261202000001_align_product_tables_and_sync_photos.sql'
@@ -185,6 +195,20 @@ async function runPhase10Tests() {
       sql.includes('SELECT public.sync_product_photos_from_bucket();') &&
       !sql.includes('security_invoker = true'),
     'Migrasi SQL 20261202000001 valid: PK/FK 8-digit, RLS ketat tanpa anon, 2 view aman, & auto-sync bucket catalog-photos'
+  );
+
+  const photoReqSqlPath = path.resolve(
+    process.cwd(),
+    'supabase/migrations/20261203000001_public_catalog_require_photos.sql'
+  );
+  const photoReqSql = fs.readFileSync(photoReqSqlPath, 'utf8');
+  assert(
+    photoReqSql.includes('CREATE OR REPLACE VIEW public.product_items_public') &&
+      photoReqSql.includes('FROM public.product_photos pp') &&
+      photoReqSql.includes('pp.item_id = pi.id') &&
+      photoReqSql.includes('GRANT SELECT ON public.product_items_public TO anon, authenticated, service_role;') &&
+      !photoReqSql.includes('security_invoker = true'),
+    'Migrasi SQL 20261203000001 valid: view public.product_items_public mensyaratkan minimal 1 foto di product_photos'
   );
 
   assert(slugifyCatalogName('Ikan Julung-julung') === 'ikan-julung-julung', 'Fungsi slugify konsisten huruf kecil + tanda hubung');

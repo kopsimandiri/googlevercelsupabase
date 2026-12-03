@@ -107,7 +107,8 @@ export const PublicSeafoodCatalogView: React.FC<PublicSeafoodCatalogViewProps> =
         });
       }
     }
-    return Array.from(map.values()).sort((a, b) => a.urutan - b.urutan);
+    const allGroups = Array.from(map.values()).sort((a, b) => a.urutan - b.urutan);
+    return items.length > 0 ? allGroups.filter((g) => g.count > 0) : allGroups;
   }, [items]);
 
   const filteredItems = useMemo(() => {
@@ -203,7 +204,9 @@ export const PublicSeafoodCatalogView: React.FC<PublicSeafoodCatalogViewProps> =
               <span className="text-[10px] text-emerald-200 block uppercase tracking-wider font-mono">
                 Kelompok Produk
               </span>
-              <span className="text-lg font-bold text-white font-mono">5 Grup</span>
+              <span className="text-lg font-bold text-white font-mono">
+                {groupsSummary.length} Grup
+              </span>
             </div>
             <div className="p-3 rounded-2xl bg-emerald-950/55 border border-emerald-700/60">
               <span className="text-[10px] text-emerald-200 block uppercase tracking-wider font-mono">
