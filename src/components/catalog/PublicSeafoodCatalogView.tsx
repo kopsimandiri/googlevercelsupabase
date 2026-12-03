@@ -89,24 +89,37 @@ export const PublicSeafoodCatalogView: React.FC<PublicSeafoodCatalogViewProps> =
   }, []);
 
   const groupsSummary = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const item of items) {
-      counts.set(item.group_kode, (counts.get(item.group_kode) || 0) + 1);
+    const map = new Map<string, { kode: string; nama: string; urutan: number; count: number }>();
+    for (const g of DEFAULT_CATALOG_GROUPS) {
+      map.set(g.kode.toUpperCase(), { kode: g.kode, nama: g.nama, urutan: g.urutan, count: 0 });
     }
-    return DEFAULT_CATALOG_GROUPS.map((g) => ({
-      ...g,
-      count: counts.get(g.kode) || 0,
-    }));
+    for (const item of items) {
+      const kode = (item.group_kode || item.group_name || 'LAINNYA').toUpperCase();
+      const existing = map.get(kode);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        map.set(kode, {
+          kode,
+          nama: item.group_nama || kode,
+          urutan: item.group_urutan || 99,
+          count: 1,
+        });
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => a.urutan - b.urutan);
   }, [items]);
 
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return items.filter((item) => {
-      if (selectedGroupKode !== 'ALL' && item.group_kode !== selectedGroupKode) return false;
+      const itemGroup = (item.group_kode || item.group_name || '').toUpperCase();
+      if (selectedGroupKode !== 'ALL' && itemGroup !== selectedGroupKode.toUpperCase()) return false;
       if (availabilityFilter !== 'ALL' && item.ketersediaan !== availabilityFilter) return false;
       if (exportOnly && !item.label_ekspor) return false;
       if (q) {
         const hay = [
+          item.id,
           item.nama_lokal,
           item.nama_inggris,
           item.nama_ilmiah,
@@ -151,8 +164,9 @@ export const PublicSeafoodCatalogView: React.FC<PublicSeafoodCatalogViewProps> =
     const lines = [
       `Assalamu'alaikum Tim Niaga KOPSIM Mandiri,`,
       `Saya tertarik meminta penawaran komoditas hasil laut berikut:`,
+      item.id ? `• Kode Produk: ${item.id}` : '',
       `• Produk: ${item.nama_lokal}${item.nama_inggris ? ` (${item.nama_inggris})` : ''}`,
-      `• Kelompok: ${item.group_nama} (${item.group_kode})`,
+      `• Kelompok: ${item.group_nama} (${item.group_kode || item.group_name})`,
       item.bentuk_tersedia.length > 0 ? `• Bentuk Olahan: ${item.bentuk_tersedia.join(', ')}` : '',
       item.kemasan ? `• Kemasan: ${item.kemasan}` : '',
       item.moq_teks ? `• MOQ Tercantum: ${item.moq_teks}` : '',
@@ -362,7 +376,7 @@ export const PublicSeafoodCatalogView: React.FC<PublicSeafoodCatalogViewProps> =
               </h3>
               <p className="text-xs text-stone-600 leading-relaxed">
                 {schemaMissing
-                  ? 'Skema katalog hasil laut belum diaktifkan pada basis data. Pengurus dapat menjalankan migrasi katalog untuk memulai kurasi 55 komoditas.'
+                  ? 'View publik katalog (product_items_public & product_photos_public) belum diaktifkan pada basis data. Pengurus dapat menjalankan migrasi supabase/migrations/20261202000001_align_product_tables_and_sync_photos.sql di SQL Editor Supabase.'
                   : 'Tim Kurasi & Pengendalian Mutu KOPSIM Mandiri sedang melengkapi spesifikasi teknis, foto produk, serta verifikasi izin tangkap/ekspor untuk 55 komoditas hasil laut sebelum diterbitkan ke publik.'}
               </p>
             </div>
@@ -441,17 +455,24 @@ export const PublicSeafoodCatalogView: React.FC<PublicSeafoodCatalogViewProps> =
                         src={photoUrl}
                         alt={item.photos[0]?.alt_text || item.nama_lokal}
                         loading="lazy"
+                        referrerPolicy="no-referrer"
                         onError={(e) => {
-                          (e.currentTarget as HTMLImageElement).src = getGroupFallbackImage(
-                            item.group_kode
-                          );
+                          const imgEl = e.currentTarget as HTMLImageElement;
+                          if (imgEl.dataset.fallbackApplied === '1') return;
+                          imgEl.dataset.fallbackApplied = '1';
+                          imgEl.src = getGroupFallbackImage(item.group_kode);
                         }}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       />
                       <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
                         <span className="px-2 py-0.5 rounded-md bg-emerald-950/85 text-white text-[10px] font-mono font-bold">
-                          {item.group_kode}
+                          {item.group_kode || item.group_name}
                         </span>
+                        {item.id && (
+                          <span className="px-2 py-0.5 rounded-md bg-stone-900/75 text-amber-200 text-[10px] font-mono">
+                            {item.id}
+                          </span>
+                        )}
                         {item.label_ekspor && (
                           <span className="px-2 py-0.5 rounded-md bg-amber-500 text-emerald-950 text-[10px] font-bold flex items-center gap-1">
                             <Globe className="w-3 h-3" />
@@ -611,7 +632,12 @@ export const PublicSeafoodCatalogView: React.FC<PublicSeafoodCatalogViewProps> =
                   return (
                     <tr key={item.slug} className="hover:bg-stone-50/80">
                       <td className="py-3 px-3">
-                        <div className="font-bold text-stone-900 flex items-center gap-1.5">
+                        <div className="font-bold text-stone-900 flex items-center gap-1.5 flex-wrap">
+                          {item.id && (
+                            <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-stone-100 text-stone-700 border border-stone-200">
+                              {item.id}
+                            </span>
+                          )}
                           <span>{item.nama_lokal}</span>
                           {item.label_ekspor && (
                             <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[9px] font-bold">
@@ -691,7 +717,7 @@ export const PublicSeafoodCatalogView: React.FC<PublicSeafoodCatalogViewProps> =
         }
         subtitle={
           selectedItem &&
-          `${selectedItem.group_nama} (${selectedItem.group_kode})${
+          `${selectedItem.id ? `[${selectedItem.id}] • ` : ''}${selectedItem.group_nama} (${selectedItem.group_kode || selectedItem.group_name})${
             selectedItem.nama_inggris ? ` • ${selectedItem.nama_inggris}` : ''
           }${selectedItem.nama_ilmiah ? ` • ${selectedItem.nama_ilmiah}` : ''}`
         }
@@ -730,10 +756,12 @@ export const PublicSeafoodCatalogView: React.FC<PublicSeafoodCatalogViewProps> =
                       <img
                         src={imgSrc}
                         alt={currentPhoto?.alt_text || selectedItem.nama_lokal}
+                        referrerPolicy="no-referrer"
                         onError={(e) => {
-                          (e.currentTarget as HTMLImageElement).src = getGroupFallbackImage(
-                            selectedItem.group_kode
-                          );
+                          const imgEl = e.currentTarget as HTMLImageElement;
+                          if (imgEl.dataset.fallbackApplied === '1') return;
+                          imgEl.dataset.fallbackApplied = '1';
+                          imgEl.src = getGroupFallbackImage(selectedItem.group_kode);
                         }}
                         className="w-full h-full object-cover"
                       />

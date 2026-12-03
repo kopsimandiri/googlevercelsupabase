@@ -3,7 +3,7 @@ export type CatalogAvailability = 'TERSEDIA' | 'MUSIMAN' | 'PRA_PESAN';
 export type CatalogPhotoType = 'UTAMA' | 'DETAIL' | 'LAPANGAN';
 
 export interface CatalogGroup {
-  id: string;
+  id: string; // varchar(8), misal P0101..P0105
   kode: string;
   nama: string;
   urutan: number;
@@ -11,8 +11,8 @@ export interface CatalogGroup {
 }
 
 export interface CatalogPhoto {
-  id: string;
-  item_id: string;
+  id: string; // varchar(8), misal F3A9C102
+  item_id: string; // text -> product_items.id (8 digit, misal P0102004)
   storage_path: string;
   alt_text: string;
   jenis: CatalogPhotoType;
@@ -21,6 +21,8 @@ export interface CatalogPhoto {
 }
 
 export interface PublicCatalogPhoto {
+  id?: string;
+  item_id: string;
   item_slug: string;
   storage_path: string;
   alt_text: string;
@@ -29,16 +31,17 @@ export interface PublicCatalogPhoto {
 }
 
 export interface CatalogItem {
-  id: string;
+  id: string; // varchar(8), primary key & connection key (misal P0102004)
   slug: string;
-  group_id: string;
+  group_name: string; // kolom referensi grup pada product_items
+  group_id?: string;
   group_kode?: string;
   group_nama?: string;
   nama_lokal: string;
   nama_inggris: string;
   nama_ilmiah: string;
   deskripsi: string;
-  bentuk_tersedia: string[];
+  bentuk_tersedia: string[]; // di UI sebagai array, disimpan ke DB kolom text
   ketersediaan: CatalogAvailability;
   ukuran: string;
   kemasan: string;
@@ -47,8 +50,8 @@ export interface CatalogItem {
   perairan_asal: string;
   label_ekspor: boolean;
   urutan: number;
-  // Kolom INTERNAL (hanya admin/direktur)
-  prioritas: string;
+  // Kolom INTERNAL (integer & boolean & text — tidak tampil di view publik)
+  prioritas: number;
   cek_izin: boolean;
   catatan_internal: string;
   // Status terbit
@@ -56,12 +59,18 @@ export interface CatalogItem {
   diterbitkan_pada: string | null;
   dibuat_pada: string;
   diubah_pada: string;
-  // Relasi foto (di-join di service)
+  // Relasi foto (di-join by item.id)
   photos?: CatalogPhoto[];
 }
 
 export interface PublicCatalogItem {
+  id: string; // kode 8 digit publik (P0102004)
   slug: string;
+  group_name: string;
+  group_id: string;
+  group_kode: string;
+  group_nama: string;
+  group_urutan: number;
   nama_lokal: string;
   nama_inggris: string;
   nama_ilmiah: string;
@@ -76,10 +85,17 @@ export interface PublicCatalogItem {
   label_ekspor: boolean;
   urutan: number;
   diterbitkan_pada: string | null;
-  group_kode: string;
-  group_nama: string;
-  group_urutan: number;
   photos: PublicCatalogPhoto[];
+}
+
+export interface BucketPhotoSyncResult {
+  success: boolean;
+  total_bucket_files: number;
+  synced_count: number;
+  already_linked_count: number;
+  unmatched_count: number;
+  unmatched_files: string[];
+  error?: string;
 }
 
 export const CATALOG_PHOTO_BUCKET = 'catalog-photos';

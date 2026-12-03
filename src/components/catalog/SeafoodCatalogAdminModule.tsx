@@ -22,6 +22,7 @@ import { Badge } from '../common/Badge';
 import { Modal } from '../common/Modal';
 import { LoadingState } from '../common/LoadingState';
 import {
+  CATALOG_PHOTO_BUCKET,
   CatalogAvailability,
   CatalogGroup,
   CatalogItem,
@@ -31,6 +32,7 @@ import {
   KETERSEDIAAN_META,
 } from '../../types/seafoodCatalog';
 import {
+  generateNextItemId,
   resolveCatalogPhotoUrl,
   seafoodCatalogService,
   slugifyCatalogName,
@@ -41,9 +43,10 @@ import { useNotification } from '../../context/NotificationContext';
 type EditorTab = 'PROFIL' | 'INTERNAL' | 'FOTO';
 
 interface FormState {
-  id?: string;
+  id: string;
+  isNew: boolean;
   slug: string;
-  group_id: string;
+  group_name: string;
   nama_lokal: string;
   nama_inggris: string;
   nama_ilmiah: string;
@@ -57,15 +60,17 @@ interface FormState {
   perairan_asal: string;
   label_ekspor: boolean;
   urutan: number;
-  prioritas: string;
+  prioritas: number;
   cek_izin: boolean;
   catatan_internal: string;
   diterbitkan: boolean;
 }
 
-const EMPTY_FORM = (defaultGroupId: string, nextUrutan: number): FormState => ({
+const EMPTY_FORM = (defaultId: string, defaultGroupName: string, nextUrutan: number): FormState => ({
+  id: defaultId,
+  isNew: true,
   slug: '',
-  group_id: defaultGroupId,
+  group_name: defaultGroupName,
   nama_lokal: '',
   nama_inggris: '',
   nama_ilmiah: '',
@@ -79,7 +84,7 @@ const EMPTY_FORM = (defaultGroupId: string, nextUrutan: number): FormState => ({
   perairan_asal: '',
   label_ekspor: false,
   urutan: nextUrutan,
-  prioritas: '1',
+  prioritas: 1,
   cek_izin: false,
   catatan_internal: '',
   diterbitkan: false,
@@ -107,10 +112,11 @@ export const SeafoodCatalogAdminModule: React.FC = () => {
   const [editorOpen, setEditorOpen] = useState<boolean>(false);
   const [editorTab, setEditorTab] = useState<EditorTab>('PROFIL');
   const [editingItem, setEditingItem] = useState<CatalogItem | null>(null);
-  const [form, setForm] = useState<FormState>(() => EMPTY_FORM('', 1));
+  const [form, setForm] = useState<FormState>(() => EMPTY_FORM('P0101001', 'TPB', 1));
   const [customBentuk, setCustomBentuk] = useState<string>('');
   const [complianceConfirmed, setComplianceConfirmed] = useState<boolean>(false);
   const [saving, setSaving] = useState<boolean>(false);
+  const [syncingBucket, setSyncingBucket] = useState<boolean>(false);
 
   // Photo upload form inside modal
   const [photoFile, setPhotoFile] = useState<File | null>(null);
@@ -118,6 +124,7 @@ export const SeafoodCatalogAdminModule: React.FC = () => {
   const [photoAlt, setPhotoAlt] = useState<string>('');
   const [photoUrutan, setPhotoUrutan] = useState<number>(1);
   const [uploadingPhoto, setUploadingPhoto] = useState<boolean>(false);
+  const [brokenPhotoIds, setBrokenPhotoIds] = useState<Record<string, boolean>>({});
 
   // Group Manager Modal
   const [groupModalOpen, setGroupModalOpen] = useState<boolean>(false);
@@ -160,14 +167,16 @@ export const SeafoodCatalogAdminModule: React.FC = () => {
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return items.filter((item) => {
-      if (groupFilter !== 'ALL' && item.group_kode !== groupFilter) return false;
+      const itemGroupCode = (item.group_kode || item.group_name || '').toUpperCase();
+      if (groupFilter !== 'ALL' && itemGroupCode !== groupFilter.toUpperCase()) return false;
       if (publishFilter === 'PUBLISHED' && !item.diterbitkan) return false;
       if (publishFilter === 'DRAFT' && item.diterbitkan) return false;
       if (izinFilter === 'CEK_IZIN' && !item.cek_izin) return false;
       if (izinFilter === 'HAS_NOTES' && !item.catatan_internal.trim()) return false;
-      if (priorityFilter !== 'ALL' && item.prioritas !== priorityFilter) return false;
+      if (priorityFilter !== 'ALL' && String(item.prioritas) !== priorityFilter) return false;
       if (q) {
         const hay = [
+          item.id,
           item.nama_lokal,
           item.nama_inggris,
           item.nama_ilmiah,
@@ -184,11 +193,14 @@ export const SeafoodCatalogAdminModule: React.FC = () => {
   }, [items, searchQuery, groupFilter, publishFilter, izinFilter, priorityFilter]);
 
   const openCreateModal = () => {
-    const defaultGroup = groups[0]?.id || '';
+    const defaultGrp = groups[0];
+    const defaultGroupName = defaultGrp?.kode || defaultGrp?.nama || 'TPB';
+    const nextId = generateNextItemId(defaultGrp?.id || 'P0101', items);
     const nextUrutan = items.reduce((max, it) => Math.max(max, it.urutan), 0) + 1;
     setEditingItem(null);
-    setForm(EMPTY_FORM(defaultGroup, nextUrutan));
+    setForm(EMPTY_FORM(nextId, defaultGroupName, nextUrutan));
     setComplianceConfirmed(false);
+    setBrokenPhotoIds({});
     setEditorTab('PROFIL');
     setEditorOpen(true);
   };
@@ -197,8 +209,9 @@ export const SeafoodCatalogAdminModule: React.FC = () => {
     setEditingItem(item);
     setForm({
       id: item.id,
+      isNew: false,
       slug: item.slug,
-      group_id: item.group_id,
+      group_name: item.group_kode || item.group_name,
       nama_lokal: item.nama_lokal,
       nama_inggris: item.nama_inggris,
       nama_ilmiah: item.nama_ilmiah,
@@ -212,7 +225,7 @@ export const SeafoodCatalogAdminModule: React.FC = () => {
       perairan_asal: item.perairan_asal,
       label_ekspor: item.label_ekspor,
       urutan: item.urutan,
-      prioritas: item.prioritas,
+      prioritas: Number(item.prioritas) || 1,
       cek_izin: item.cek_izin,
       catatan_internal: item.catatan_internal,
       diterbitkan: item.diterbitkan,
@@ -221,6 +234,7 @@ export const SeafoodCatalogAdminModule: React.FC = () => {
     setPhotoFile(null);
     setPhotoAlt(item.nama_lokal);
     setPhotoUrutan((item.photos?.length || 0) + 1);
+    setBrokenPhotoIds({});
     setEditorTab(initialTab);
     setEditorOpen(true);
   };
@@ -251,22 +265,51 @@ export const SeafoodCatalogAdminModule: React.FC = () => {
     if (!isAdmin) return;
     setSaving(true);
     try {
-      const res = await seafoodCatalogService.saveCatalogItem(form, complianceConfirmed);
+      const res = await seafoodCatalogService.saveCatalogItem(
+        {
+          id: form.id,
+          isNew: form.isNew,
+          slug: form.slug,
+          group_name: form.group_name,
+          nama_lokal: form.nama_lokal,
+          nama_inggris: form.nama_inggris,
+          nama_ilmiah: form.nama_ilmiah,
+          deskripsi: form.deskripsi,
+          bentuk_tersedia: form.bentuk_tersedia,
+          ketersediaan: form.ketersediaan,
+          ukuran: form.ukuran,
+          kemasan: form.kemasan,
+          moq_teks: form.moq_teks,
+          musim_teks: form.musim_teks,
+          perairan_asal: form.perairan_asal,
+          label_ekspor: form.label_ekspor,
+          urutan: form.urutan,
+          prioritas: form.prioritas,
+          cek_izin: form.cek_izin,
+          catatan_internal: form.catatan_internal,
+          diterbitkan: form.diterbitkan,
+        },
+        complianceConfirmed
+      );
       if (!res.success) {
         showToast(res.error || 'Gagal menyimpan item.', 'error');
         return;
       }
       showToast(
-        `Komoditas "${form.nama_lokal}" berhasil disimpan${
+        `Komoditas [${form.id.toUpperCase()}] "${form.nama_lokal}" berhasil disimpan${
           form.diterbitkan ? ' dan diterbitkan' : ' sebagai draft'
         }.`,
         'success'
       );
       await loadData();
-      if (!form.id && res.data) {
-        // Reload freshly saved item so user can immediately upload photos
+      if (form.isNew && res.data) {
         setEditingItem({ ...res.data, photos: [] });
-        setForm((prev) => ({ ...prev, id: res.data!.id, slug: res.data!.slug }));
+        setForm((prev) => ({
+          ...prev,
+          id: res.data!.id,
+          isNew: false,
+          slug: res.data!.slug,
+        }));
       } else {
         setEditorOpen(false);
       }
@@ -299,12 +342,39 @@ export const SeafoodCatalogAdminModule: React.FC = () => {
     await loadData();
   };
 
+  const handleSyncBucketPhotos = async () => {
+    if (!isAdmin) return;
+    setSyncingBucket(true);
+    try {
+      const res = await seafoodCatalogService.syncPhotosFromBucket();
+      if (!res.success) {
+        showToast(
+          `Gagal sinkronisasi foto bucket '${CATALOG_PHOTO_BUCKET}': ${res.error || 'Pastikan migrasi RPC sudah dijalankan.'}`,
+          'error'
+        );
+        return;
+      }
+      const unmatchedMsg =
+        res.unmatched_count > 0
+          ? ` (${res.unmatched_count} file belum cocok ID 8 digit: ${res.unmatched_files.slice(0, 3).join(', ')})`
+          : '';
+      showToast(
+        `Sinkronisasi bucket selesai: ${res.synced_count} foto baru ditautkan, ${res.already_linked_count} sudah tertaut dari ${res.total_bucket_files} file.${unmatchedMsg}`,
+        res.unmatched_count > 0 ? 'warning' : 'success'
+      );
+      await loadData();
+    } finally {
+      setSyncingBucket(false);
+    }
+  };
+
   const handleUploadPhoto = async () => {
     if (!isAdmin || !form.id || !photoFile) return;
     setUploadingPhoto(true);
     try {
       const res = await seafoodCatalogService.uploadCatalogPhoto(
         form.id,
+        form.nama_lokal || form.id,
         photoFile,
         photoJenis,
         photoAlt || form.nama_lokal,
@@ -314,7 +384,7 @@ export const SeafoodCatalogAdminModule: React.FC = () => {
         showToast(res.error || 'Gagal mengunggah foto.', 'error');
         return;
       }
-      showToast('Foto komoditas berhasil diunggah.', 'success');
+      showToast('Foto komoditas berhasil diunggah ke root bucket.', 'success');
       setPhotoFile(null);
       setPhotoUrutan((prev) => prev + 1);
       await loadData();
@@ -375,16 +445,17 @@ export const SeafoodCatalogAdminModule: React.FC = () => {
         <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 text-amber-950 text-xs flex items-start gap-3">
           <Database className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
           <div className="space-y-1">
-            <h4 className="font-bold">Tabel Katalog Hasil Laut Belum Ditemukan di Supabase</h4>
+            <h4 className="font-bold">Tabel / View Katalog Hasil Laut Belum Tersinkron di Supabase</h4>
             <p className="leading-relaxed">
               Jalankan file migrasi{' '}
               <code className="px-1.5 py-0.5 rounded bg-amber-100 font-mono">
-                supabase/migrations/20261201000001_seafood_catalog_schema_and_seed.sql
+                supabase/migrations/20261202000001_align_product_tables_and_sync_photos.sql
               </code>{' '}
-              di SQL Editor Supabase / HeidiSQL untuk membuat tabel{' '}
-              <code className="font-mono">catalog_groups</code>,{' '}
-              <code className="font-mono">catalog_items</code>,{' '}
-              <code className="font-mono">catalog_photos</code>, view publik aman, dan seed 55 item awal.
+              di SQL Editor Supabase / HeidiSQL untuk menyelaraskan tabel{' '}
+              <code className="font-mono">product_group</code>,{' '}
+              <code className="font-mono">product_items</code>,{' '}
+              <code className="font-mono">product_photos</code>, view publik aman, serta sinkronisasi otomatis foto dari bucket{' '}
+              <code className="font-mono">{CATALOG_PHOTO_BUCKET}</code>.
             </p>
           </div>
         </div>
@@ -435,6 +506,17 @@ export const SeafoodCatalogAdminModule: React.FC = () => {
             >
               Muat Ulang
             </Button>
+            {isAdmin && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={syncingBucket}
+                onClick={handleSyncBucketPhotos}
+                leftIcon={<ImageIcon className="w-3.5 h-3.5" />}
+              >
+                {syncingBucket ? 'Menyinkronkan...' : 'Sinkronkan Foto Bucket'}
+              </Button>
+            )}
             <Button
               variant="outline"
               size="sm"
@@ -501,8 +583,8 @@ export const SeafoodCatalogAdminModule: React.FC = () => {
               <option value="1">Prioritas 1</option>
               <option value="2">Prioritas 2</option>
               <option value="3">Prioritas 3</option>
-              <option value="EKSPOR">EKSPOR</option>
-              <option value="LAINNYA">LAINNYA</option>
+              <option value="4">Prioritas 4</option>
+              <option value="5">Prioritas 5</option>
             </select>
 
             <select
@@ -521,7 +603,7 @@ export const SeafoodCatalogAdminModule: React.FC = () => {
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="border-b border-stone-200 bg-stone-50 text-stone-600 font-semibold uppercase tracking-wider text-[11px]">
-                  <th className="py-2.5 px-3 w-12">No</th>
+                  <th className="py-2.5 px-3">ID & No</th>
                   <th className="py-2.5 px-3">Komoditas & Taksonomi</th>
                   <th className="py-2.5 px-3">Kelompok</th>
                   <th className="py-2.5 px-3">Prioritas & Ketersediaan</th>
@@ -541,7 +623,10 @@ export const SeafoodCatalogAdminModule: React.FC = () => {
                         item.cek_izin ? 'bg-rose-50/30' : ''
                       }`}
                     >
-                      <td className="py-3 px-3 font-mono text-stone-500">{item.urutan}</td>
+                      <td className="py-3 px-3 font-mono whitespace-nowrap">
+                        <div className="text-[11px] font-bold text-emerald-900">{item.id}</div>
+                        <div className="text-[10px] text-stone-400">#{item.urutan}</div>
+                      </td>
                       <td className="py-3 px-3">
                         <div className="font-bold text-stone-900">{item.nama_lokal}</div>
                         <div className="text-[11px] text-stone-500">
@@ -558,7 +643,7 @@ export const SeafoodCatalogAdminModule: React.FC = () => {
                       </td>
                       <td className="py-3 px-3">
                         <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-900 border border-emerald-200">
-                          {item.group_kode}
+                          {item.group_kode || item.group_name}
                         </span>
                       </td>
                       <td className="py-3 px-3 space-y-1">
@@ -668,11 +753,15 @@ export const SeafoodCatalogAdminModule: React.FC = () => {
         isOpen={editorOpen}
         onClose={() => setEditorOpen(false)}
         size="xl"
-        title={form.id ? `Kurasi Komoditas: ${form.nama_lokal}` : 'Tambah Komoditas Hasil Laut'}
+        title={
+          !form.isNew
+            ? `Kurasi Komoditas [${form.id}]: ${form.nama_lokal}`
+            : 'Tambah Komoditas Hasil Laut'
+        }
         subtitle={
-          form.id
-            ? `Slug URL: /${form.slug || slugifyCatalogName(form.nama_lokal)}`
-            : 'Slug unik akan dibuat otomatis dari nama lokal.'
+          !form.isNew
+            ? `ID PK: ${form.id} • Slug URL: /${form.slug || slugifyCatalogName(form.nama_lokal)}`
+            : 'ID 8 karakter (contoh: P0102004) menjadi kunci utama & penghubung foto bucket.'
         }
       >
         <div className="space-y-5 text-xs">
@@ -713,22 +802,54 @@ export const SeafoodCatalogAdminModule: React.FC = () => {
             <form onSubmit={handleSaveItem} className="space-y-4">
               {editorTab === 'PROFIL' && (
                 <div className="space-y-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block font-semibold text-stone-700 mb-1">
+                        ID Produk (8 Digit PK) *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        maxLength={8}
+                        disabled={!isAdmin || !form.isNew}
+                        value={form.id}
+                        onChange={(e) =>
+                          setForm({ ...form, id: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '') })
+                        }
+                        placeholder="P0102004"
+                        className="w-full px-3 py-2 bg-stone-50 border border-stone-300 rounded-lg font-mono uppercase disabled:bg-stone-100 disabled:text-stone-600"
+                      />
+                    </div>
+
                     <div>
                       <label className="block font-semibold text-stone-700 mb-1">
                         Kelompok Komoditas *
                       </label>
                       <select
-                        value={form.group_id}
+                        value={form.group_name}
                         disabled={!isAdmin}
-                        onChange={(e) => setForm({ ...form, group_id: e.target.value })}
+                        onChange={(e) => {
+                          const nextGroupName = e.target.value;
+                          const matched = groups.find(
+                            (g) => g.kode === nextGroupName || g.nama === nextGroupName
+                          );
+                          setForm((prev) => ({
+                            ...prev,
+                            group_name: nextGroupName,
+                            id: prev.isNew && matched ? generateNextItemId(matched.id, items) : prev.id,
+                          }));
+                        }}
                         className="w-full px-3 py-2 bg-stone-50 border border-stone-300 rounded-lg"
                       >
                         {groups.map((g) => (
-                          <option key={g.id} value={g.id}>
+                          <option key={g.id} value={g.kode}>
                             {g.kode} — {g.nama}
                           </option>
                         ))}
+                        {form.group_name &&
+                          !groups.some((g) => g.kode === form.group_name) && (
+                            <option value={form.group_name}>{form.group_name}</option>
+                          )}
                       </select>
                     </div>
 
@@ -936,25 +1057,25 @@ export const SeafoodCatalogAdminModule: React.FC = () => {
                     Seluruh kolom pada tab ini (<strong>prioritas</strong>, <strong>cek_izin</strong>,{' '}
                     <strong>catatan_internal</strong>) bersifat rahasia internal dan{' '}
                     <strong>tidak pernah dimasukkan</strong> ke view publik{' '}
-                    <code className="font-mono">catalog_items_public</code>.
+                    <code className="font-mono">product_items_public</code>.
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block font-semibold text-stone-700 mb-1">
-                        Prioritas Kurasi (Internal)
+                        Prioritas Kurasi (Integer 1–5, Internal)
                       </label>
                       <select
                         value={form.prioritas}
                         disabled={!isAdmin}
-                        onChange={(e) => setForm({ ...form, prioritas: e.target.value })}
+                        onChange={(e) => setForm({ ...form, prioritas: Number(e.target.value) || 1 })}
                         className="w-full px-3 py-2 bg-stone-50 border border-stone-300 rounded-lg"
                       >
-                        <option value="1">1 — Utama / Pelagis Besar</option>
-                        <option value="2">2 — Ikan Karang & Premium</option>
-                        <option value="3">3 — Pelagis Kecil & Ekonomis</option>
-                        <option value="EKSPOR">EKSPOR — Non-Ikan Bernilai Tinggi</option>
-                        <option value="LAINNYA">LAINNYA — Hasil Laut Tambahan</option>
+                        <option value={1}>1 — Utama / Pelagis Besar</option>
+                        <option value={2}>2 — Ikan Karang & Premium</option>
+                        <option value={3}>3 — Pelagis Kecil & Ekonomis</option>
+                        <option value={4}>4 — Seafood Non-Ikan Ekspor</option>
+                        <option value={5}>5 — Hasil Laut Tambahan</option>
                       </select>
                     </div>
 
@@ -1083,12 +1204,34 @@ export const SeafoodCatalogAdminModule: React.FC = () => {
             </form>
           ) : (
             <div className="space-y-4">
-              {!form.id ? (
+              {form.isNew ? (
                 <div className="p-6 rounded-xl bg-stone-50 border border-stone-200 text-center text-stone-600">
                   Simpan profil komoditas terlebih dahulu agar dapat mengunggah galeri foto.
                 </div>
               ) : (
                 <>
+                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-950 flex flex-wrap items-center justify-between gap-2">
+                    <span>
+                      Foto diunggah langsung ke root bucket{' '}
+                      <code className="font-mono font-bold">{CATALOG_PHOTO_BUCKET}</code> dengan awalan ID{' '}
+                      <code className="font-mono font-bold">
+                        {form.id}-{form.nama_lokal || 'Produk'}.webp
+                      </code>
+                      .
+                    </span>
+                    {isAdmin && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={syncingBucket}
+                        onClick={handleSyncBucketPhotos}
+                      >
+                        {syncingBucket ? 'Menyinkronkan...' : 'Sinkronkan dari Bucket'}
+                      </Button>
+                    )}
+                  </div>
+
                   {isAdmin && (
                     <div className="p-4 rounded-xl bg-stone-50 border border-stone-200 space-y-3">
                       <h4 className="font-bold text-stone-900">Unggah Foto Komoditas</h4>
@@ -1148,41 +1291,57 @@ export const SeafoodCatalogAdminModule: React.FC = () => {
                   )}
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    {(editingItem?.photos || []).map((ph) => (
-                      <div
-                        key={ph.id}
-                        className="rounded-xl border border-stone-200 overflow-hidden bg-white"
-                      >
-                        <div className="aspect-4/3 bg-stone-100 relative">
-                          <img
-                            src={resolveCatalogPhotoUrl(ph.storage_path)}
-                            alt={ph.alt_text || form.nama_lokal}
-                            className="w-full h-full object-cover"
-                          />
-                          <span className="absolute top-2 left-2 px-2 py-0.5 rounded bg-stone-900/75 text-white text-[10px] font-mono">
-                            {ph.jenis} #{ph.urutan}
-                          </span>
+                    {(editingItem?.photos || []).map((ph) => {
+                      const imgBroken = Boolean(brokenPhotoIds[ph.id]);
+                      return (
+                        <div
+                          key={ph.id}
+                          className="rounded-xl border border-stone-200 overflow-hidden bg-white"
+                        >
+                          <div className="aspect-4/3 bg-stone-100 relative">
+                            <img
+                              src={resolveCatalogPhotoUrl(ph.storage_path)}
+                              alt={ph.alt_text || form.nama_lokal}
+                              onError={() =>
+                                setBrokenPhotoIds((prev) => ({ ...prev, [ph.id]: true }))
+                              }
+                              className="w-full h-full object-cover"
+                            />
+                            <span className="absolute top-2 left-2 px-2 py-0.5 rounded bg-stone-900/75 text-white text-[10px] font-mono">
+                              {ph.jenis} #{ph.urutan}
+                            </span>
+                            {imgBroken && (
+                              <span className="absolute bottom-2 left-2 right-2 px-2 py-1 rounded bg-rose-900/90 text-white text-[10px] leading-tight">
+                                Gambar gagal dimuat dari bucket ({ph.storage_path})
+                              </span>
+                            )}
+                          </div>
+                          <div className="p-2.5 flex items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <span className="block truncate text-[11px] text-stone-700 font-medium">
+                                {ph.alt_text || 'Tanpa alt text'}
+                              </span>
+                              <span className="block truncate text-[10px] font-mono text-stone-400">
+                                {ph.id} • {ph.storage_path}
+                              </span>
+                            </div>
+                            {isAdmin && (
+                              <button
+                                type="button"
+                                onClick={() => handleDeletePhoto(ph)}
+                                className="p-1 text-rose-600 hover:bg-rose-50 rounded shrink-0"
+                                title="Hapus Foto"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
                         </div>
-                        <div className="p-2.5 flex items-center justify-between gap-2">
-                          <span className="truncate text-[11px] text-stone-600">
-                            {ph.alt_text || 'Tanpa alt text'}
-                          </span>
-                          {isAdmin && (
-                            <button
-                              type="button"
-                              onClick={() => handleDeletePhoto(ph)}
-                              className="p-1 text-rose-600 hover:bg-rose-50 rounded"
-                              title="Hapus Foto"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                     {(editingItem?.photos?.length || 0) === 0 && (
                       <div className="col-span-full p-6 text-center text-stone-500 border border-dashed border-stone-300 rounded-xl">
-                        Belum ada foto untuk komoditas ini.
+                        Belum ada foto tertaut untuk ID <span className="font-mono font-bold">{form.id}</span>. Jika file <span className="font-mono">{form.id}-*.webp</span> sudah ada di bucket <span className="font-mono">{CATALOG_PHOTO_BUCKET}</span>, klik <strong>Sinkronkan dari Bucket</strong>.
                       </div>
                     )}
                   </div>
