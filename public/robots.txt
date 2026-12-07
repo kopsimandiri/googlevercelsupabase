@@ -1,6 +1,3 @@
-# Robots.txt for Koperasi Syarikat Islam Mandiri (KOPSIM MANDIRI)
 User-agent: *
 Allow: /
-
-# Sitemap utama kopsimandiri.com
-Sitemap: https://kopsimandiri.com/sitemap.xml
+Sitemap: https://kopsimandiri.com

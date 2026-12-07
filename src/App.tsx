@@ -18,6 +18,13 @@ import { useAppRouter } from './hooks/useAppRouter';
 import { ActivePage } from './types/navigation';
 import { NewsArticle } from './types/news';
 import { newsService } from './services/newsService';
+import {
+  ADMIN_ADDRESS,
+  ADMIN_EMAIL,
+  ADMIN_OFFICE_PHONE,
+  ADMIN_WHATSAPP_DISPLAY,
+  buildAdminWhatsAppUrl,
+} from './constants/contact';
 
 // Static Lightweight Public Portal Views
 import {
@@ -131,6 +138,12 @@ import {
   Award,
   Users,
   BookOpen,
+  MapPin,
+  Phone,
+  Mail,
+  Landmark,
+  Sprout,
+  MessageCircle,
 } from 'lucide-react';
 
 function AppContent() {
@@ -246,11 +259,15 @@ function AppContent() {
                   </div>
 
                   <h1 className="text-2xl sm:text-4xl lg:text-5xl font-serif font-bold text-amber-300 leading-tight">
-                    Membangun Ekosistem Ekonomi Umat Berkelanjutan
+                    Koperasi Syarikat Islam Mandiri
                   </h1>
 
+                  <p className="text-sm sm:text-lg font-serif font-semibold text-white">
+                    Membangun Ekosistem Ekonomi Umat Berkelanjutan
+                  </p>
+
                   <p className="text-xs sm:text-sm text-emerald-100 leading-relaxed">
-                    Holding Koperasi Syariah yang menaungi 8 unit usaha sektor riil berdaya saing tinggi: ketahanan pangan, maritim perikanan, agrikultur, manufaktur, dan distribusi nasional berlandaskan prinsip Syariah yang amanah dan transparan.
+                    Portal resmi Koperasi Syarikat Islam Mandiri (KOPSIM Mandiri). Lembaga koperasi syariah modern yang menghadirkan layanan simpan pinjam syariah bebas riba, pemberdayaan UMKM, pendampingan pertanian &amp; perikanan, serta 8 unit usaha sektor riil secara amanah dan transparan.
                   </p>
 
                   <div className="pt-2 flex flex-wrap gap-3">
@@ -303,6 +320,122 @@ function AppContent() {
                   </span>
                 </div>
               </div>
+
+              {/* Profil Lengkap Koperasi */}
+              <section
+                aria-labelledby="profil-koperasi-heading"
+                className="bg-white rounded-2xl border border-stone-200 p-6 sm:p-8 shadow-2xs space-y-4"
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-stone-100 pb-3">
+                  <div>
+                    <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-emerald-800">
+                      Identitas &amp; Profil Resmi Lembaga
+                    </span>
+                    <h2
+                      id="profil-koperasi-heading"
+                      className="text-base sm:text-xl font-bold text-stone-900 font-serif"
+                    >
+                      Profil Lengkap Koperasi Syarikat Islam Mandiri (KOPSIM Mandiri)
+                    </h2>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleNavigate('HISTORY')}
+                    rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
+                  >
+                    Sejarah 1905
+                  </Button>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs sm:text-sm text-stone-700 leading-relaxed">
+                  <p>
+                    <strong>Koperasi Syarikat Islam Mandiri (KOPSIM Mandiri)</strong> merupakan induk usaha koperasi syariah yang meneruskan semangat kemandirian ekonomi umat dari sejarah Sarekat Dagang Islam sejak tahun 1905. Di bawah pengawasan Dewan Pengawas Syariah yang dipimpin oleh <strong>Dr. Hamdan Zoelva, S.H., M.H.</strong>, seluruh kegiatan operasional berpedoman pada Fatwa DSN-MUI dan prinsip Good Corporate Governance (GCG).
+                  </p>
+                  <p>
+                    KOPSIM Mandiri mengintegrasikan penghimpunan dana anggota secara syariah dengan penguatan sektor riil nasional meliputi ketahanan pangan, pertanian terpadu, perikanan cold-chain, industri garam rakyat, hilirisasi tapioka, serta rantai pasok pangan halal guna menghadirkan manfaat Sisa Hasil Usaha (SHU) yang transparan bagi anggota.
+                  </p>
+                </div>
+              </section>
+
+              {/* Program Layanan Utama: Simpan Pinjam Syariah & Pendampingan UMKM/Pertanian */}
+              <section aria-labelledby="program-layanan-heading" className="space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-emerald-800">
+                      Layanan Inti Keanggotaan &amp; Pemberdayaan
+                    </span>
+                    <h2
+                      id="program-layanan-heading"
+                      className="text-base sm:text-xl font-bold text-stone-900 font-serif"
+                    >
+                      Program Layanan Koperasi Syariah
+                    </h2>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                  <Card
+                    title="Simpan Pinjam Syariah"
+                    subtitle="Akad Syariah Bebas Riba, Transparan & Amanah"
+                    className="hover:border-emerald-700 transition-colors"
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-start gap-3">
+                        <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-800 shrink-0">
+                          <Landmark className="w-5 h-5" />
+                        </div>
+                        <p className="text-xs text-stone-600 leading-relaxed">
+                          Menghimpun Simpanan Pokok, Simpanan Wajib, dan Simpanan Sukarela (Manasuka), serta menyalurkan pembiayaan syariah menggunakan akad <em>murabahah</em>, <em>mudharabah</em>, dan <em>musyarakah</em> yang bebas riba, gharar, dan maysir disertai pembagian SHU tahunan secara adil.
+                        </p>
+                      </div>
+                      <div className="pt-2 border-t border-stone-100 flex items-center justify-between">
+                        <span className="text-[11px] font-medium text-emerald-900">
+                          Transparansi Buku Simpanan &amp; SHU
+                        </span>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setShowRegisterModal(true)}
+                          rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
+                        >
+                          Ajukan Keanggotaan
+                        </Button>
+                      </div>
+                    </div>
+                  </Card>
+
+                  <Card
+                    title="Pendampingan UMKM, Pertanian & Sektor Riil"
+                    subtitle="Pemberdayaan Ekonomi Keumatan & Kemitraan Usaha"
+                    className="hover:border-emerald-700 transition-colors"
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-start gap-3">
+                        <div className="p-2.5 rounded-xl bg-amber-50 text-amber-700 shrink-0">
+                          <Sprout className="w-5 h-5" />
+                        </div>
+                        <p className="text-xs text-stone-600 leading-relaxed">
+                          Pendampingan teknis dan akses modal kerja produktif bagi pelaku UMKM halal, kelompok tani singkong, jagung, dan hortikultura, serta kemitraan nelayan cold-chain untuk memperkuat rantai pasok pangan nasional dan ekspor.
+                        </p>
+                      </div>
+                      <div className="pt-2 border-t border-stone-100 flex items-center justify-between">
+                        <span className="text-[11px] font-medium text-emerald-900">
+                          Hulu ke Hilir Terintegrasi
+                        </span>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleNavigate('PORTOFOLIO')}
+                          rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
+                        >
+                          Lihat Sektor Riil
+                        </Button>
+                      </div>
+                    </div>
+                  </Card>
+                </div>
+              </section>
 
               {/* 3 Pilar Utama Koperasi */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
@@ -378,7 +511,7 @@ function AppContent() {
                   ].map((p) => (
                     <div key={p.code} className="p-3.5 rounded-xl border border-stone-200 bg-white shadow-2xs hover:border-emerald-700 transition-all">
                       <span className="text-[10px] font-mono font-bold text-emerald-800">{p.code}</span>
-                      <h4 className="text-xs font-bold text-stone-900 mt-1">{p.name}</h4>
+                      <h3 className="text-xs font-bold text-stone-900 mt-1">{p.name}</h3>
                       <p className="text-[10px] text-stone-500 mt-0.5 truncate">{p.cat}</p>
                     </div>
                   ))}
@@ -393,6 +526,79 @@ function AppContent() {
                   handleNavigate('NEWS_DETAIL');
                 }}
               />
+
+              {/* Kontak Sekretariat Resmi KOPSIM Mandiri */}
+              <section
+                aria-labelledby="kontak-sekretariat-heading"
+                className="bg-white rounded-2xl border border-stone-200 p-6 sm:p-8 shadow-2xs space-y-4"
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-stone-100 pb-3">
+                  <div>
+                    <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-emerald-800">
+                      Informasi Hubungi Kami
+                    </span>
+                    <h2
+                      id="kontak-sekretariat-heading"
+                      className="text-base sm:text-xl font-bold text-stone-900 font-serif"
+                    >
+                      Kontak Sekretariat Koperasi Syarikat Islam Mandiri
+                    </h2>
+                  </div>
+                  <span className="text-[11px] font-medium text-stone-500">
+                    Senin – Jumat • 08.30 – 16.30 WIB
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+                  <div className="p-3.5 rounded-xl bg-stone-50 border border-stone-200 space-y-1">
+                    <div className="flex items-center gap-1.5 font-bold text-emerald-950">
+                      <MapPin className="w-4 h-4 text-emerald-700 shrink-0" />
+                      <span>Sekretariat Pusat</span>
+                    </div>
+                    <p className="text-stone-600 leading-relaxed">
+                      {ADMIN_ADDRESS} 10320
+                    </p>
+                  </div>
+
+                  <div className="p-3.5 rounded-xl bg-stone-50 border border-stone-200 space-y-1">
+                    <div className="flex items-center gap-1.5 font-bold text-emerald-950">
+                      <Phone className="w-4 h-4 text-emerald-700 shrink-0" />
+                      <span>Telepon Kantor</span>
+                    </div>
+                    <p className="text-stone-700 font-mono font-semibold">
+                      {ADMIN_OFFICE_PHONE}
+                    </p>
+                  </div>
+
+                  <div className="p-3.5 rounded-xl bg-stone-50 border border-stone-200 space-y-1">
+                    <div className="flex items-center gap-1.5 font-bold text-emerald-950">
+                      <MessageCircle className="w-4 h-4 text-emerald-700 shrink-0" />
+                      <span>WhatsApp Layanan</span>
+                    </div>
+                    <a
+                      href={buildAdminWhatsAppUrl()}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-block text-emerald-800 font-mono font-semibold hover:underline"
+                    >
+                      {ADMIN_WHATSAPP_DISPLAY}
+                    </a>
+                  </div>
+
+                  <div className="p-3.5 rounded-xl bg-stone-50 border border-stone-200 space-y-1">
+                    <div className="flex items-center gap-1.5 font-bold text-emerald-950">
+                      <Mail className="w-4 h-4 text-emerald-700 shrink-0" />
+                      <span>Email Resmi</span>
+                    </div>
+                    <a
+                      href={`mailto:${ADMIN_EMAIL}`}
+                      className="inline-block text-emerald-800 font-medium hover:underline break-all"
+                    >
+                      {ADMIN_EMAIL}
+                    </a>
+                  </div>
+                </div>
+              </section>
 
               {/* Call To Action Box Pendaftaran */}
               <div className="p-6 sm:p-8 bg-amber-500/10 border-2 border-amber-500/30 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">

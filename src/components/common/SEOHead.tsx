@@ -22,11 +22,11 @@ const DEFAULT_IMAGE = `${BASE_URL}/assets/logo-kopsim.png`;
 export const SEOHead: React.FC<SEOHeadProps> = ({ activePage, article }) => {
   useEffect(() => {
     let meta: MetaInfo = {
-      title: 'KOPSIM MANDIRI — Koperasi Syarikat Islam Mandiri',
+      title: 'Koperasi Syarikat Islam Mandiri — KOPSIM Mandiri',
       description:
-        'KOPSIM MANDIRI (Koperasi Syarikat Islam Mandiri): Layanan simpan pinjam syariah terpercaya, pembiayaan modal usaha UMKM halal bebas riba, dan ekosistem sektor riil amanah.',
+        'Portal resmi Koperasi Syarikat Islam Mandiri (KOPSIM Mandiri). Layanan simpan pinjam syariah, pemberdayaan UMKM, dan ekonomi keumatan.',
       keywords:
-        'kopsim mandiri, koperasi syarikat islam mandiri, simpan pinjam syariah, pembiayaan UMKM syariah, koperasi syariah, tabungan syariah, sektor riil',
+        'koperasi syarikat islam mandiri, kopsim mandiri, simpan pinjam syariah, pemberdayaan umkm, ekonomi keumatan, koperasi syariah, sektor riil',
       canonicalPath: '/',
       ogType: 'website',
       image: DEFAULT_IMAGE,
@@ -231,12 +231,14 @@ export const SEOHead: React.FC<SEOHeadProps> = ({ activePage, article }) => {
             logo: DEFAULT_IMAGE,
             image: DEFAULT_IMAGE,
             description:
-              'KOPSIM MANDIRI (Koperasi Syarikat Islam Mandiri) menyediakan layanan simpan pinjam syariah bebas riba, pembiayaan modal kerja UMKM halal, tabungan syariah anggota, dan ekosistem sektor riil amanah di Indonesia.',
-            telephone: '+62-812-3456-7890',
+              'Portal resmi Koperasi Syarikat Islam Mandiri (KOPSIM Mandiri). Layanan simpan pinjam syariah, pemberdayaan UMKM, dan ekonomi keumatan.',
+            telephone: '+62-21-23599354',
             address: {
               '@type': 'PostalAddress',
+              streetAddress: 'Jl. Taman Amir Hamzah No.6A, Pegangsaan, Kec. Menteng',
               addressLocality: 'Jakarta Pusat',
               addressRegion: 'DKI Jakarta',
+              postalCode: '10320',
               addressCountry: 'ID',
             },
             priceRange: '$$',

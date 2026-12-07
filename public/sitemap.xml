@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
         xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
-  <!-- Halaman Utama Resmi KOPSIM MANDIRI (https://kopsimandiri.com/) -->
+  <!-- URL Utama Resmi Koperasi Syarikat Islam Mandiri -->
   <url>
     <loc>https://kopsimandiri.com/</loc>
     <lastmod>2026-12-06</lastmod>
@@ -9,17 +9,13 @@
     <priority>1.0</priority>
     <image:image>
       <image:loc>https://kopsimandiri.com/assets/logo-kopsim.png</image:loc>
-      <image:title>KOPSIM MANDIRI — Koperasi Syarikat Islam Mandiri</image:title>
+      <image:title>Koperasi Syarikat Islam Mandiri — KOPSIM Mandiri</image:title>
     </image:image>
   </url>
 
   <!--
-    PANDUAN PENAMBAHAN SUB-HALAMAN DI MASA MENDATANG:
-    Salin blok <url> di bawah ini untuk setiap sub-halaman publik baru
-    (misalnya /tentang, /pembiayaan, /katalog-hasil-laut, atau /berita),
-    lalu perbarui tag <loc>, <lastmod> (format YYYY-MM-DD), dan <priority>.
-
-    Contoh:
+    Panduan penambahan sub-halaman di masa mendatang:
+    Salin blok <url> di bawah ini dan sesuaikan <loc>, <lastmod>, dan <priority>:
     <url>
       <loc>https://kopsimandiri.com/pembiayaan</loc>
       <lastmod>2026-12-06</lastmod>
