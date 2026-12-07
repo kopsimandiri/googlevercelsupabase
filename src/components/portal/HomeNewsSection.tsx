@@ -56,9 +56,9 @@ export const HomeNewsSection: React.FC<HomeNewsSectionProps> = ({
               KABAR KOPSIM MANDIRI
             </span>
           </div>
-          <h3 className="text-base sm:text-lg font-bold text-stone-900 font-serif">
+          <h2 className="text-base sm:text-lg font-bold text-stone-900 font-serif">
             Warta & Perkembangan Sektor Riil Terbaru
-          </h3>
+          </h2>
           <p className="text-xs text-stone-500">
             Laporan kemitraan strategis, pendampingan petani & nelayan, serta update kemajuan proyek
           </p>

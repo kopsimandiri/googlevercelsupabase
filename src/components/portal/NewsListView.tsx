@@ -73,9 +73,9 @@ export const NewsListView: React.FC<NewsListViewProps> = ({
           <Badge variant="gold" size="sm">
             WARTA & KABAR TERKINI
           </Badge>
-          <h1 className="text-2xl sm:text-3xl font-serif font-bold text-amber-300">
+          <h2 className="text-2xl sm:text-3xl font-serif font-bold text-amber-300">
             Kanal Berita & Perkembangan Sektor Riil
-          </h1>
+          </h2>
           <p className="text-xs sm:text-sm text-emerald-100/90 leading-relaxed">
             Menyajikan informasi resmi seputar kemitraan strategis, program pendampingan petani & nelayan, dampak sosial ekonomi, dan laporan perkembangan proyek investasi KOPSIM Mandiri.
           </p>

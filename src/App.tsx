@@ -227,6 +227,7 @@ function AppContent() {
               </div>
             }
             idPrefix="home"
+            headingAs="p"
           >
             <div className="space-y-8">
               {/* Hero Banner */}
@@ -350,9 +351,9 @@ function AppContent() {
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h3 className="text-sm sm:text-base font-bold text-stone-900 font-serif">
+                    <h2 className="text-sm sm:text-base font-bold text-stone-900 font-serif">
                       8 Strategic Projects (Sektor Riil Unggulan)
-                    </h3>
+                    </h2>
                     <p className="text-xs text-stone-500">Unit usaha produktif binaan Koperasi Syarikat Islam Mandiri</p>
                   </div>
                   <Button
@@ -396,9 +397,9 @@ function AppContent() {
               {/* Call To Action Box Pendaftaran */}
               <div className="p-6 sm:p-8 bg-amber-500/10 border-2 border-amber-500/30 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
                 <div className="space-y-1 text-center sm:text-left">
-                  <h3 className="text-base sm:text-lg font-bold text-emerald-950 font-serif">
+                  <h2 className="text-base sm:text-lg font-bold text-emerald-950 font-serif">
                     Bergabung Menjadi Anggota Koperasi Syariah Mandiri
-                  </h3>
+                  </h2>
                   <p className="text-xs text-stone-600 max-w-xl">
                     Dapatkan manfaat SHU tahunan, akses KTA digital resmi, dan hak partisipasi pembiayaan proyek sektor riil dengan setoran awal terjangkau.
                   </p>

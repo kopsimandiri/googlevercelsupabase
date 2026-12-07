@@ -96,9 +96,9 @@ export const NewsDetailView: React.FC<NewsDetailViewProps> = ({
               </span>
             )}
 
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-serif font-bold text-stone-900 leading-tight">
+            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-serif font-bold text-stone-900 leading-tight">
               {article.judul}
-            </h1>
+            </h2>
 
             <div className="flex flex-wrap items-center gap-4 text-xs text-stone-500 pt-1">
               <span className="flex items-center gap-1.5 font-mono">

@@ -615,9 +615,9 @@ export const MemberPortalView: React.FC<MemberPortalViewProps> = ({ initialTab }
                   STATUS: {user?.status || memberData?.status || 'AKTIF'}
                 </span>
               </div>
-              <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold font-serif text-amber-300 tracking-tight">
+              <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold font-serif text-amber-300 tracking-tight">
                 {memberData?.nama || user?.name || 'Anggota Koperasi'}
-              </h1>
+              </h2>
               <p className="text-xs sm:text-sm text-emerald-100 font-mono mt-0.5">
                 Nomor Registrasi Anggota (NRA): <span className="font-bold text-white">{memberNo}</span>
               </p>

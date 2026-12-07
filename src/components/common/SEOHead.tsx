@@ -24,9 +24,9 @@ export const SEOHead: React.FC<SEOHeadProps> = ({ activePage, article }) => {
     let meta: MetaInfo = {
       title: 'KOPSIM MANDIRI — Koperasi Syarikat Islam Mandiri',
       description:
-        'Koperasi Syarikat Islam Mandiri (KOPSIM Mandiri): Platform koperasi modern berbasis kemandirian ekonomi umat dan ekosistem sektor riil terintegrasi (pertanian, perikanan, industri hilir).',
+        'KOPSIM MANDIRI (Koperasi Syarikat Islam Mandiri): Layanan simpan pinjam syariah terpercaya, pembiayaan modal usaha UMKM halal bebas riba, dan ekosistem sektor riil amanah.',
       keywords:
-        'koperasi syarikat islam mandiri, kopsim mandiri, koperasi syariah, sektor riil, komoditas pangan, perikanan ambon, tepung tapioka cianjur',
+        'kopsim mandiri, koperasi syarikat islam mandiri, simpan pinjam syariah, pembiayaan UMKM syariah, koperasi syariah, tabungan syariah, sektor riil',
       canonicalPath: '/',
       ogType: 'website',
       image: DEFAULT_IMAGE,
@@ -223,14 +223,23 @@ export const SEOHead: React.FC<SEOHeadProps> = ({ activePage, article }) => {
         '@context': 'https://schema.org',
         '@graph': [
           {
-            '@type': 'Organization',
+            '@type': ['Organization', 'FinancialService'],
             '@id': `${BASE_URL}/#organization`,
             name: 'Koperasi Syarikat Islam Mandiri',
             alternateName: 'KOPSIM MANDIRI',
-            url: BASE_URL,
+            url: `${BASE_URL}/`,
             logo: DEFAULT_IMAGE,
+            image: DEFAULT_IMAGE,
             description:
-              'Platform koperasi modern berbasis kemandirian ekonomi umat dan ekosistem sektor riil terintegrasi (pertanian, perikanan, industri hilir).',
+              'KOPSIM MANDIRI (Koperasi Syarikat Islam Mandiri) menyediakan layanan simpan pinjam syariah bebas riba, pembiayaan modal kerja UMKM halal, tabungan syariah anggota, dan ekosistem sektor riil amanah di Indonesia.',
+            telephone: '+62-812-3456-7890',
+            address: {
+              '@type': 'PostalAddress',
+              addressLocality: 'Jakarta Pusat',
+              addressRegion: 'DKI Jakarta',
+              addressCountry: 'ID',
+            },
+            priceRange: '$$',
             contactPoint: {
               '@type': 'ContactPoint',
               email: 'koperasi.simandiri@gmail.com',
@@ -242,7 +251,7 @@ export const SEOHead: React.FC<SEOHeadProps> = ({ activePage, article }) => {
           {
             '@type': 'WebSite',
             '@id': `${BASE_URL}/#website`,
-            url: BASE_URL,
+            url: `${BASE_URL}/`,
             name: 'KOPSIM MANDIRI',
             publisher: {
               '@id': `${BASE_URL}/#organization`,

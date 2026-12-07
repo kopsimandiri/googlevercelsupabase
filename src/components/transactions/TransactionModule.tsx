@@ -1664,9 +1664,9 @@ export const TransactionModule: React.FC<TransactionModuleProps> = ({
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-stone-200 pb-4">
         <div>
           <div className="flex items-center gap-3 flex-wrap">
-            <h1 className="text-xl font-bold text-stone-900 font-serif">
+            <h2 className="text-xl font-bold text-stone-900 font-serif">
               {isMemberScope ? 'Riwayat Transaksi & Bukti Transfer Saya' : 'Buku Transaksi & Jurnal Kas'}
-            </h1>
+            </h2>
             <Badge variant="neutral" size="sm">
               {totalCount} Transaksi Terdata
             </Badge>

@@ -8,6 +8,7 @@ interface PageContainerProps {
   breadcrumbs?: string[];
   actions?: React.ReactNode;
   idPrefix?: string;
+  headingAs?: 'h1' | 'h2' | 'p';
 }
 
 export const PageContainer: React.FC<PageContainerProps> = ({
@@ -17,7 +18,9 @@ export const PageContainer: React.FC<PageContainerProps> = ({
   breadcrumbs = [],
   actions,
   idPrefix = 'page',
+  headingAs = 'h1',
 }) => {
+  const HeadingTag = headingAs;
   return (
     <motion.div
       id={`${idPrefix}-container`}
@@ -42,10 +45,10 @@ export const PageContainer: React.FC<PageContainerProps> = ({
               ))}
             </div>
           )}
-          <h1 className="text-xl sm:text-2xl font-bold text-stone-900 font-serif tracking-tight flex items-center gap-2.5">
+          <HeadingTag className="text-xl sm:text-2xl font-bold text-stone-900 font-serif tracking-tight flex items-center gap-2.5">
             <span className="w-2 h-6 rounded-full bg-amber-500 inline-block" />
             {title}
-          </h1>
+          </HeadingTag>
           {subtitle && (
             <p className="text-xs sm:text-sm text-stone-600 mt-1 max-w-2xl leading-relaxed">
               {subtitle}
